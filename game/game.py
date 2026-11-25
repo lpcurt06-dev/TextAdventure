@@ -42,7 +42,13 @@ class Game:
         """
         raum_id = self.spieler.get_aktueller_raum_id()
         raum = self.welt.get_room(raum_id)
-        return raum.get_ausgang(richtung)
+        zielraum_id = raum.get_ausgang(richtung)
+
+        if zielraum_id is not None:
+            self.spieler.bewegen(zielraum_id)
+            return f"Du gehst {richtung} und befindest dich nun in Raum {zielraum_id}."
+        else:
+            return f"Es gibt keinen Ausgang in Richtung {richtung}."
 
     def umsehen(self) -> str:
         raum_id = self.spieler.get_aktueller_raum_id()
@@ -53,17 +59,22 @@ class Game:
     def nehmen(self,item_id: str) -> str:
         raum_id = self.spieler.get_aktueller_raum_id()
         raum = self.welt.get_room(raum_id)
-        if item_id in [item.item_id for item in raum.items]:
-            item = next(item for item in raum.items if item.item_id == item_id)
-            self.raum.remove_item(item_id)
-            return item
-        return f"Das Item {item_id} ist nicht in diesem Raum."
-    
+        item = raum.item_finden(item_id)
+        if item is None:
+            return "Dieses Item ist nicht im Raum vorhanden."
+        raum.item_entfernen(item_id)
+        self.spieler.item_nehmen(item)
+        return f"Du hast {item.name} aufgenommen."
+
     def ablegen(self,item_id: str) -> str:
+        item = self.spieler.item_finden(item_id)
+        if item is None:
+            return "Du besitzt dieses Item nicht."
         raum_id = self.spieler.get_aktueller_raum_id()
         raum = self.welt.get_room(raum_id)
-        raum.item_hinzufuegen(item_id)
-        return f"Du hast {item_id} abgelegt."
+        self.spieler.item_ablegen(item_id)
+        raum.item_hinzufuegen(item)
+        return f"Du hast {item.name} abgelegt."
 
     def benutzen(self,item_id: str) -> str:
         item = self.spieler.item_finden(item_id)
@@ -78,16 +89,14 @@ class Game:
 
     def pruefe_spielziel(self) -> bool:
         raum_id = self.spieler.get_aktueller_raum_id()
-        if raum_id == self.welt.spielziel_raum_id:
-            return True
-        return False
+        return raum_id == self.welt.spielziel_raum_id  # Überprüft, ob der Spieler das Spielziel erreicht hat
 
 
     def angreifen(self) -> str:
         raum_id = self.spieler.get_aktueller_raum_id()
         raum = self.welt.get_room(raum_id)
         if raum.enemy is not None:
-            schaden = self.spieler.waffe.schaden_wert
+            schaden = self.spieler.get_schaden_wert()
             raum.enemy.schaden_erhalten(schaden)
             return f"Du hast {raum.enemy.name} angegriffen und {schaden} Schaden verursacht."
         return "Es gibt hier nichts zu angreifen."

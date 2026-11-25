@@ -24,15 +24,20 @@ class GameWorld:
     def __str__(self) -> str:
         return f"GameWorld(raeume={self.raeume}, start_raum_id={self.start_raum_id})"
 
-    def get_room(self, raum_id: str) -> Room:
+    def get_room(self, raum_id: str) -> Room | None:
         return self.raeume.get(raum_id)  # Gibt den Raum mit der angegebenen raum_id zurück, falls vorhanden, sonst None
 
     def get_start_room(self) -> Room:
         return self.raeume.get(self.start_raum_id)  # Gibt den Start-Raum zurück, basierend auf der start_raum_id
 
-    def finde_ausgang(self,exit_id: str) -> Exit:
-        # Logic to find an exit in a given direction from a specified room
-        pass
+    def to_dict(self) -> dict:  # Gibt die GameWorld als Dictionary zurück, um sie als JSON zu speichern
+        return {
+            "raeume": {
+                raum_id: raum.to_dict()
+                for raum_id, raum in self.raeume.items()
+            },
+            "start_raum_id": self.start_raum_id
+        }
 
 class Room:
 
@@ -104,16 +109,28 @@ class Room:
         
 
     def item_entfernen(self,item_id: str) -> None:
-        self.items.remove(next(item for item in self.items if item.item_id == item_id)) # Entfernt das Item mit der angegebenen ID aus der Liste der Items im Raum
-        
+        item = next((item for item in self.items if item.item_id == item_id), None)
+        if item is None:
+            raise ValueError(f"Item mit ID {item_id} nicht im Raum vorhanden.")
+        self.items.remove(item)
 
     def get_ausgang(self, richtung: str) -> Exit:
         return self.ausgaenge.get(richtung)  # Gibt den Ausgang in der angegebenen Richtung zurück, falls vorhanden, sonst None
-        
+
+    def to_dict(self) -> dict:
+        return {
+            "raum_id": self.raum_id,
+            "name": self.name,
+            "beschreibung": self.beschreibung,
+            "items": [...],
+            "exits": [...],
+            "gegner": [...]
+        }
+    
 
 class Exit:
 
-    def __init__(self,exit_id: str,ziel_raum_id: str,verschlossen: bool=True):
+    def __init__(self,exit_id: str,ziel_raum_id: str,verschlossen: bool=False):
         self.exit_id = exit_id
         self.ziel_raum_id = ziel_raum_id
         self.verschlossen = verschlossen
@@ -146,8 +163,10 @@ class Exit:
         self._verschlossen = value
 
     def oeffnen(self,key: Key) -> bool:
-        return key.oeffnet_exit_id == self.exit_id  # Überprüft, ob der Schlüssel den Ausgang öffnen kann, basierend auf der exit_id des Schlüssels und des Ausgangs
-        
+        if key.oeffnet.exit_id == self.exit_id:
+            self.verschlossen = False
+            return True
+        return False
 
     def ist_passierbar(self) -> bool:
         return not self.verschlossen  # Gibt True zurück, wenn der Ausgang nicht verschlossen ist, sonst False

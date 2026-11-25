@@ -66,9 +66,9 @@ class GameController:
 
     >>> controller = GameController(None, None)
     >>> controller.verarbeite_befehl("xyz")
-    "Unbekannter Befehl. Bitte versuchen Sie es erneut."
+    Unbekannter Befehl. Bitte versuchen Sie es erneut.
     """
-        match befehl.lower():
+        match befehl.strip().lower():
             case "n": 
                 self.game.gehe("norden")
             case "s":
@@ -100,10 +100,10 @@ class GameController:
         
 
     def speichern(self) -> None:
-        return self.save_repository.speichern() # Speichert den aktuellen Spielstand in der Datenbank
+        self.save_repository.speichern() # Speichert den aktuellen Spielstand in der Datenbank
 
     def laden(self) -> None:
-        return self.save_repository.laden()  # Lädt den Spielstand aus der Datenbank
+        self.save_repository.laden()  # Lädt den Spielstand aus der Datenbank
 
 
 if __name__ == "__main__":
