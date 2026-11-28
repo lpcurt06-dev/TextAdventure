@@ -1,9 +1,17 @@
+from __future__ import annotations
 
 class GameWorld:
 
-    def __init__(self,raeume: dict[str, Room],start_raum_id: str):
+    def __init__(
+        self, raeume: dict[str, Room], start_raum_id: str,
+        spielziel_raum_id: str | None = None,
+    ):
         self.raeume = raeume
         self.start_raum_id = start_raum_id
+        # Für eine Testwelt kann das Spielziel noch offenbleiben.
+        if spielziel_raum_id is not None and spielziel_raum_id not in self.raeume:
+            raise ValueError(f"Der Zielraum {spielziel_raum_id!r} existiert nicht.")
+        self.spielziel_raum_id = spielziel_raum_id
 
     @property
     def raeume(self):
@@ -19,6 +27,8 @@ class GameWorld:
 
     @start_raum_id.setter
     def start_raum_id(self, value):
+        if value not in self.raeume:
+            raise ValueError(f"Der Startraum {value!r} existiert nicht.")
         self._start_raum_id = value
 
     def __str__(self) -> str:
@@ -108,16 +118,21 @@ class Room:
         self.items.append(item)
         
 
-    def item_entfernen(self,item_id: str) -> None:
-        item = next((item for item in self.items if item.item_id == item_id), None)
+    def item_finden(self, item_id: str) -> Item | None:
+        return next((item for item in self.items if item.item_id == item_id), None)
+
+    def item_entfernen(self,item_id: str) -> Item:
+        item = self.item_finden(item_id)
         if item is None:
             raise ValueError(f"Item mit ID {item_id} nicht im Raum vorhanden.")
         self.items.remove(item)
+        return item
 
-    def get_ausgang(self, richtung: str) -> Exit:
+    def get_ausgang(self, richtung: str) -> Exit | None:
         return self.ausgaenge.get(richtung)  # Gibt den Ausgang in der angegebenen Richtung zurück, falls vorhanden, sonst None
 
     def to_dict(self) -> dict:
+        # Die drei Platzhalter müssen vor dem JSON-Export durch echte Daten ersetzt werden.
         return {
             "raum_id": self.raum_id,
             "name": self.name,
@@ -160,10 +175,13 @@ class Exit:
 
     @verschlossen.setter
     def verschlossen(self, value):
+        if value is not True and value is not False:
+            raise ValueError("verschlossen muss True oder False sein.")
         self._verschlossen = value
 
     def oeffnen(self,key: Key) -> bool:
-        if key.oeffnet.exit_id == self.exit_id:
+        # Die im Schlüssel gespeicherte ID bestimmt, welchen Ausgang er öffnet.
+        if key.oeffnet_exit_id == self.exit_id:
             self.verschlossen = False
             return True
         return False

@@ -28,6 +28,7 @@ class Game:
     def gehe(self, richtung: str) -> str:
         """Bewegt den Spieler in die angegebene Richtung, wenn ein Ausgang vorhanden ist.
         >>> from unittest.mock import Mock
+        >>> from game.world import Exit
         >>> game = Game(None, None)
         >>> game.spieler = Mock()
         >>> game.welt = Mock()
@@ -35,44 +36,69 @@ class Game:
 
         >>> game.spieler.get_aktueller_raum_id.return_value = "raum1"
         >>> game.welt.get_room.return_value = raum
-        >>> raum.get_ausgang.return_value = "raum2"
-
+        >>> ausgang = Exit("tor", "raum2", verschlossen=True)
+        >>> raum.get_ausgang.return_value = ausgang
         >>> game.gehe("norden")
-        'raum2'
+        'Der Ausgang in Richtung norden ist verschlossen.'
+        >>> game.spieler.bewegen.assert_not_called()
+        >>> raum.get_ausgang.return_value = Exit("tor", "raum2")
+        >>> game.spieler.bewegen.return_value = True
+        >>> game.gehe("norden")
+        'Du gehst norden und befindest dich nun in Raum raum2.'
+        >>> game.spieler.bewegen.assert_called_once_with("norden", game.welt)
         """
         raum_id = self.spieler.get_aktueller_raum_id()
         raum = self.welt.get_room(raum_id)
-        zielraum_id = raum.get_ausgang(richtung)
+        if raum is None:
+            return "Der aktuelle Raum wurde nicht gefunden."
+        ausgang = raum.get_ausgang(richtung)
 
-        if zielraum_id is not None:
-            self.spieler.bewegen(zielraum_id)
-            return f"Du gehst {richtung} und befindest dich nun in Raum {zielraum_id}."
-        else:
+        if ausgang is None:
             return f"Es gibt keinen Ausgang in Richtung {richtung}."
+        if not ausgang.ist_passierbar():
+            return f"Der Ausgang in Richtung {richtung} ist verschlossen."
+        if not self.spieler.bewegen(richtung, self.welt):
+            return f"Du kannst nicht in Richtung {richtung} gehen."
+        # Erst nach der Bewegung steht der Spieler im Zielraum.
+        if self.pruefe_spielziel():
+            return f"Du hast Raum {ausgang.ziel_raum_id} erreicht und gewonnen!"
+        return f"Du gehst {richtung} und befindest dich nun in Raum {ausgang.ziel_raum_id}."
 
     def umsehen(self) -> str:
         raum_id = self.spieler.get_aktueller_raum_id()
         raum = self.welt.get_room(raum_id)
-        return raum.beschreibung  # Gibt die Beschreibung des aktuellen Raums zurück
+        if raum is None:
+            return "Der aktuelle Raum wurde nicht gefunden."
+        return raum.gebe_beschreibung()
         
 
     def nehmen(self,item_id: str) -> str:
         raum_id = self.spieler.get_aktueller_raum_id()
         raum = self.welt.get_room(raum_id)
+        if raum is None:
+            return "Der aktuelle Raum wurde nicht gefunden."
         item = raum.item_finden(item_id)
         if item is None:
             return "Dieses Item ist nicht im Raum vorhanden."
+        # Wenn das Inventar die Aufnahme ablehnt, bleibt das Item im Raum.
+        if not self.spieler.item_nehmen(item):
+            return "Das Item konnte nicht aufgenommen werden."
+
         raum.item_entfernen(item_id)
-        self.spieler.item_nehmen(item)
         return f"Du hast {item.name} aufgenommen."
 
     def ablegen(self,item_id: str) -> str:
-        item = self.spieler.item_finden(item_id)
-        if item is None:
+
+        if self.spieler.item_finden(item_id) is None:
             return "Du besitzt dieses Item nicht."
         raum_id = self.spieler.get_aktueller_raum_id()
         raum = self.welt.get_room(raum_id)
-        self.spieler.item_ablegen(item_id)
+        if raum is None:
+            return "Der aktuelle Raum wurde nicht gefunden."
+        # Das Item erst aus dem Inventar entfernen, wenn der Raum feststeht.
+        item = self.spieler.item_ablegen(item_id)
+        if item is None:
+            return "Das Item konnte nicht abgelegt werden."
         raum.item_hinzufuegen(item)
         return f"Du hast {item.name} abgelegt."
 
@@ -80,6 +106,7 @@ class Game:
         item = self.spieler.item_finden(item_id)
         if item is None:
             return "Du besitzt dieses Item nicht."
+        # Jedes Item bestimmt über seine eigene benutze-Methode, was passiert.
         return item.benutze(self.spieler, self.welt)
 
 
@@ -89,12 +116,15 @@ class Game:
 
     def pruefe_spielziel(self) -> bool:
         raum_id = self.spieler.get_aktueller_raum_id()
-        return raum_id == self.welt.spielziel_raum_id  # Überprüft, ob der Spieler das Spielziel erreicht hat
+        ziel = self.welt.spielziel_raum_id
+        return ziel is not None and raum_id == ziel
 
 
     def angreifen(self) -> str:
         raum_id = self.spieler.get_aktueller_raum_id()
         raum = self.welt.get_room(raum_id)
+        if raum is None:
+            return "Der aktuelle Raum wurde nicht gefunden."
         if raum.enemy is not None:
             schaden = self.spieler.get_schaden_wert()
             raum.enemy.schaden_erhalten(schaden)
