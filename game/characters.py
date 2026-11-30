@@ -4,8 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from game.items import Item, item_aus_dict
-from game.validierung import pruefe_text, pruefe_wahrheitswert, pruefe_zahl
+from game.items import (
+    Item,
+    item_aus_dict,
+    pruefe_text,
+    pruefe_wahrheitswert,
+    pruefe_zahl,
+)
 
 if TYPE_CHECKING:
     from game.items import Armor, Equipment, Weapon
