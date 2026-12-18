@@ -111,6 +111,8 @@ class GameController:
                 self.zeige_ausgabe(self.game.benutzen(item_id))
             case "inventar":
                 self.zeige_ausgabe(self.game.inventar_anzeigen())
+            case "angreifen":
+                self.zeige_ausgabe(self.game.angreifen())
             case "quit":
                 self.spiel_laeuft = False
             # Der Platzhalter _ greift, wenn kein anderer Befehl passt.
