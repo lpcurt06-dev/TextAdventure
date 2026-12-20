@@ -1,88 +1,22 @@
-from game.characters import Player, Enemy
-from game.items import Key, HealingPotion, Weapon, Armor
-from game.world import GameWorld, Room, Exit
+from pathlib import Path
+
+from game.characters import Player
+from game.world import WorldRepository
 from game.game import Game
 from game.game_controller import GameController
 from save_game_repository import SaveGameRepository
 
 
 def erstelle_testspiel() -> Game:
-
-    # Gegenstände erstellen
-    schluessel = Key(
-        "schluessel", "Torschlüssel", "Öffnet das Gitter.", "gitter"
-    )
-
-    heiltrank = HealingPotion(
-        "trank", "Heiltrank", "Heilt 4 HP.", 4
-    )
-
-    schwert = Weapon(
-        "schwert", "Schwert", "Eine einfache Klinge.", 4
-    )
-
-    ruestung = Armor(
-        "ruestung", "Rüstung", "Schützt vor Schaden.", 2
-    )
-
-    axt = Weapon(
-        "axt", "Axt", "Eine schwere Axt.", 6
-    )
-
-    # Gegner erstellen
-    waechter = Enemy("Wächter", max_hp=8, schaden=3)
-
-    # Räume erstellen
-    zelle = Room(
-        raum_id="zelle",
-        name="Zelle",
-        beschreibung="Eine dunkle Gefängniszelle.",
-        ausgaenge={
-            "osten": Exit("gitter", "flur", verschlossen=True)
-        },
-        items=[schluessel, heiltrank, schwert, ruestung],
-        enemy=None
-    )
-
-    flur = Room(
-        raum_id="flur",
-        name="Flur",
-        beschreibung="Ein schmaler Gang mit einem Wächter.",
-        ausgaenge={
-            "westen": Exit("gitter", "zelle", verschlossen=True),
-            "norden": Exit("hoftor", "hof")
-        },
-        items=[axt],
-        enemy=waechter
-    )
-
-    hof = Room(
-        raum_id="hof",
-        name="Innenhof",
-        beschreibung="Du hast den Ausgang erreicht.",
-        ausgaenge={
-            "sueden": Exit("hoftor", "flur")
-        },
-        items=[],
-        enemy=None
-    )
-
-    # Spielwelt erstellen
-    welt = GameWorld(
-        raeume={
-            "zelle": zelle,
-            "flur": flur,
-            "hof": hof
-        },
-        start_raum_id="zelle",
-        spielziel_raum_id="hof"
-    )
+    # Die ursprüngliche Welt separat aus der JSON-Datei laden.
+    welt_pfad = Path(__file__).with_name("testwelt.json")
+    welt = WorldRepository(welt_pfad).lade_welt()
 
     # Spieler mit 6 von 10 Lebenspunkten erstellen
     spieler = Player(
         name="Testspieler",
         max_hp=10,
-        aktueller_raum_id="zelle",
+        aktueller_raum_id=welt.start_raum_id,
         hp=6
     )
 
@@ -90,10 +24,16 @@ def erstelle_testspiel() -> Game:
 
 
 if __name__ == "__main__":
-    spiel = erstelle_testspiel()
-    controller = GameController(spiel, SaveGameRepository())
+    try:
+        spiel = erstelle_testspiel()
+    except ValueError as fehler:
+        print(fehler)
+    else:
+        speicherpfad = Path(__file__).with_name("savegame.json")
+        controller = GameController(spiel, SaveGameRepository(), speicherpfad)
 
-    print(spiel.spieler)
-    print(spiel.umsehen())
+        print(spiel.spieler)
+        print(spiel.umsehen())
 
-    controller.start_game()
+        controller.start_game()
+        spiel = controller.game

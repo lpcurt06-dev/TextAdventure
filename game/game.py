@@ -34,6 +34,7 @@ class Game:
         >>> game.welt = Mock()
         >>> raum = Mock()
 
+        >>> game.spieler.ist_besiegt.return_value = False
         >>> game.spieler.get_aktueller_raum_id.return_value = "raum1"
         >>> game.welt.get_room.return_value = raum
         >>> ausgang = Exit("tor", "raum2", verschlossen=True)
@@ -47,6 +48,9 @@ class Game:
         'Du gehst norden und befindest dich nun in Raum raum2.'
         >>> game.spieler.bewegen.assert_called_once_with("norden", game.welt)
         """
+        if self.spieler.ist_besiegt():
+            return "Du bist besiegt und kannst dich nicht mehr bewegen."
+
         raum_id = self.spieler.get_aktueller_raum_id()
         raum = self.welt.get_room(raum_id)
         if raum is None:
@@ -73,6 +77,8 @@ class Game:
         
 
     def nehmen(self,item_id: str) -> str:
+        if self.spieler.ist_besiegt():
+            return "Du bist besiegt und kannst nicht mehr handeln."
         raum_id = self.spieler.get_aktueller_raum_id()
         raum = self.welt.get_room(raum_id)
         if raum is None:
@@ -85,29 +91,34 @@ class Game:
             return "Das Item konnte nicht aufgenommen werden."
 
         raum.item_entfernen(item_id)
-        return f"Du hast {item.name} aufgenommen."
+        return self._beende_zug(f"Du hast {item.name} aufgenommen.")
 
     def ablegen(self,item_id: str) -> str:
-
+        if self.spieler.ist_besiegt():
+            return "Du bist besiegt und kannst nicht mehr handeln."
         if self.spieler.item_finden(item_id) is None:
             return "Du besitzt dieses Item nicht."
         raum_id = self.spieler.get_aktueller_raum_id()
         raum = self.welt.get_room(raum_id)
         if raum is None:
             return "Der aktuelle Raum wurde nicht gefunden."
+        if raum.item_finden(item_id) is not None:
+            return "Ein Item mit dieser ID liegt bereits im Raum."
         # Das Item erst aus dem Inventar entfernen, wenn der Raum feststeht.
         item = self.spieler.item_ablegen(item_id)
         if item is None:
             return "Das Item konnte nicht abgelegt werden."
         raum.item_hinzufuegen(item)
-        return f"Du hast {item.name} abgelegt."
+        return self._beende_zug(f"Du hast {item.name} abgelegt.")
 
     def benutzen(self,item_id: str) -> str:
+        if self.spieler.ist_besiegt():
+            return "Du bist besiegt und kannst nicht mehr handeln."
         item = self.spieler.item_finden(item_id)
         if item is None:
             return "Du besitzt dieses Item nicht."
         # Jedes Item bestimmt über seine eigene benutze-Methode, was passiert.
-        return item.benutze(self.spieler, self.welt)
+        return self._beende_zug(item.benutze(self.spieler, self.welt))
 
 
     def inventar_anzeigen(self) -> str:
@@ -115,21 +126,114 @@ class Game:
         
 
     def pruefe_spielziel(self) -> bool:
+        """Das Ziel ist erreicht, wenn der Spieler lebt und der Zielraum frei ist."""
         raum_id = self.spieler.get_aktueller_raum_id()
         ziel = self.welt.spielziel_raum_id
-        return ziel is not None and raum_id == ziel
+        if self.spieler.ist_besiegt() or ziel is None or raum_id != ziel:
+            return False
+        raum = self.welt.get_room(raum_id)
+        return raum is not None and raum.enemy is None
 
 
     def angreifen(self) -> str:
+        """Greift den Gegner an und lässt ihn zurückschlagen, solange er lebt.
+
+        >>> from game.characters import Player, Enemy
+        >>> from game.world import GameWorld, Room
+        >>> gegner = Enemy("Wächter", 5, 2)
+        >>> raum = Room("raum", "Raum", "Ein Raum.", {}, [], gegner)
+        >>> welt = GameWorld({"raum": raum}, "raum")
+        >>> spieler = Player("Ada", 10, "raum", schadens_wert=3)
+        >>> game = Game(welt, spieler)
+        >>> print(game.angreifen())
+        Du hast Wächter angegriffen und 3 Schaden verursacht.
+        Wächter greift zurück und verursacht 2 Schaden. Du hast noch 8 HP.
+        >>> gegner.hp
+        2
+        >>> game.angreifen()
+        'Du hast Wächter besiegt!'
+        >>> raum.enemy is None and spieler.hp == 8
+        True
+        >>> game.angreifen()
+        'Es gibt hier keinen Gegner.'
+        """
+        if self.spieler.ist_besiegt():
+            return "Du bist besiegt und kannst nicht mehr angreifen."
+
         raum_id = self.spieler.get_aktueller_raum_id()
         raum = self.welt.get_room(raum_id)
         if raum is None:
             return "Der aktuelle Raum wurde nicht gefunden."
-        if raum.enemy is not None:
-            schaden = self.spieler.get_schaden_wert()
-            raum.enemy.schaden_erhalten(schaden)
-            return f"Du hast {raum.enemy.name} angegriffen und {schaden} Schaden verursacht."
-        return "Es gibt hier nichts zu angreifen."
+
+        gegner = raum.enemy
+        if gegner is None:
+            return "Es gibt hier keinen Gegner."
+
+        schaden = self.spieler.get_schaden_wert()
+        gegner.schaden_erhalten(schaden)
+
+        if gegner.ist_besiegt():
+            raum.enemy = None
+            return f"Du hast {gegner.name} besiegt!"
+
+        return self._beende_zug(
+            f"Du hast {gegner.name} angegriffen und {schaden} Schaden verursacht."
+        )
+
+    def _beende_zug(self, meldung: str) -> str:
+        """Lässt einen lebenden Gegner nach der Aktion des Spielers einmal angreifen.
+
+        Ein Raumwechsel ruft diese Methode bewusst nicht auf. Der Spieler hat
+        dadurch nach dem Betreten eines Raums zuerst selbst einen Zug.
+
+        >>> from game.characters import Player, Enemy
+        >>> from game.items import Weapon
+        >>> from game.world import GameWorld, Room, Exit
+        >>> boss = Enemy("Boss", 4, 2, ist_boss=True)
+        >>> schwert = Weapon("schwert", "Schwert", "Eine Klinge.", 3)
+        >>> start = Room("start", "Start", "", {"osten": Exit("tor", "ziel")}, [], None)
+        >>> ziel = Room("ziel", "Ziel", "", {"westen": Exit("tor", "start")}, [schwert], boss)
+        >>> game = Game(GameWorld({"start": start, "ziel": ziel}, "start", "ziel"),
+        ...             Player("Ada", 10, "start"))
+        >>> game.gehe("osten")
+        'Du gehst osten und befindest dich nun in Raum ziel.'
+        >>> (game.spieler.hp, game.pruefe_spielziel())
+        (10, False)
+        >>> print(game.nehmen("schwert"))
+        Du hast Schwert aufgenommen.
+        Boss greift zurück und verursacht 2 Schaden. Du hast noch 8 HP.
+        >>> _ = game.umsehen()
+        >>> _ = game.inventar_anzeigen()
+        >>> game.spieler.hp
+        8
+        >>> print(game.benutzen("schwert"))
+        Du rüstest Schwert aus.
+        Boss greift zurück und verursacht 2 Schaden. Du hast noch 6 HP.
+        >>> game.angreifen()
+        'Du hast Boss besiegt!'
+        >>> (game.spieler.hp, game.pruefe_spielziel(), ziel.enemy is None)
+        (6, True, True)
+        >>> game.spieler.hp = 0
+        >>> game.pruefe_spielziel()
+        False
+        >>> game.gehe("westen")
+        'Du bist besiegt und kannst dich nicht mehr bewegen.'
+        """
+        raum = self.welt.get_room(self.spieler.get_aktueller_raum_id())
+        if raum is None or raum.enemy is None:
+            return meldung
+        gegner = raum.enemy
+        if gegner.ist_besiegt() or self.spieler.ist_besiegt():
+            return meldung
+
+        gegner_schaden = gegner.angreifen(self.spieler)
+        meldung += (
+            f"\n{gegner.name} greift zurück und verursacht {gegner_schaden} Schaden. "
+            f"Du hast noch {self.spieler.hp} HP."
+        )
+        if self.spieler.ist_besiegt():
+            meldung += "\nDu wurdest besiegt!"
+        return meldung
 
 if __name__ == "__main__":
     import doctest

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -64,7 +65,7 @@ def pruefe_wahrheitswert(wert: bool, feld: str) -> bool:
     return wert
 
 
-class Item:
+class Item(ABC):
     """Gemeinsame Schnittstelle aller benutzbaren Gegenstände.
 
     Jede Unterklasse legt ``typ`` (Name in der JSON-Datei) und ``zusatzfeld``
@@ -72,7 +73,7 @@ class Item:
     Damit sie geladen werden kann, steht sie außerdem in ``ITEM_TYPEN`` am
     Ende dieser Datei.
 
-    >>> stein = Item("stein", "Stein", "Ein grauer Stein.")
+    >>> stein = GenericItem("stein", "Stein", "Ein grauer Stein.")
     >>> (str(stein), stein.platz)
     ('Stein: Ein grauer Stein.', None)
     >>> stein.name = ""
@@ -121,15 +122,15 @@ class Item:
     def __str__(self) -> str:
         return f"{self.name}: {self.beschreibung}"
 
+    @abstractmethod
     def benutze(self, spieler: Player, welt: GameWorld) -> str:
         """Wirkt auf Spieler oder Welt und liefert einen deutschen Text.
 
         Jede Unterklasse muss diese Methode selbst überschreiben.
 
-        >>> Item("stein", "Stein", "Grau.").benutze(None, None)
-        Traceback (most recent call last):
-        ...
-        NotImplementedError: Item muss benutze() selbst definieren.
+        >>> from inspect import isabstract
+        >>> isabstract(Item)
+        True
         """
         raise NotImplementedError(f"{type(self).__name__} muss benutze() selbst definieren.")
 
@@ -162,7 +163,9 @@ class Item:
         if klasse is None:
             raise ValueError(f"Unbekannter Gegenstandstyp: {typ!r}.")
         argumente = [daten.get("item_id"), daten.get("name"), daten.get("beschreibung")]
-        if klasse.zusatzfeld is not None:
+        if klasse is GenericItem:
+            argumente.append(daten.get("verbrauchbar", False))
+        elif klasse.zusatzfeld is not None:
             argumente.append(daten.get(klasse.zusatzfeld))
         item = klasse(*argumente)
         # Weltdateien dürfen das aus dem Typ ableitbare Feld weglassen.
@@ -170,6 +173,13 @@ class Item:
         if verbrauchbar is not item.verbrauchbar:
             raise ValueError("Der Verbrauchsstatus passt nicht zum Gegenstandstyp.")
         return item
+
+
+class GenericItem(Item):
+    """Ein Gegenstand ohne besondere Wirkung, z. B. ein Stein."""
+
+    def benutze(self, spieler: Player, welt: GameWorld) -> str:
+        return f"{self.name} hat keine besondere Wirkung."
 
 
 class Key(Item):
@@ -245,13 +255,12 @@ class Key(Item):
         hier = [a for a in raum.ausgaenge.values() if a.exit_id == self.oeffnet_exit_id]
         if not hier:
             return f"Hier passt {self.name} zu keinem Ausgang."
-        if all(a.ist_passierbar() for a in hier):
+        ausgaenge = welt.finde_ausgaenge(self.oeffnet_exit_id)
+        if all(a.ist_passierbar() for a in ausgaenge):
             return "Dieser Ausgang ist bereits offen."
         # Beide Seiten einer Tür teilen sich die exit_id und werden gemeinsam geöffnet.
-        for anderer_raum in welt.raeume.values():
-            for ausgang in anderer_raum.ausgaenge.values():
-                if ausgang.exit_id == self.oeffnet_exit_id and not ausgang.ist_passierbar():
-                    ausgang.oeffnen(self)
+        for ausgang in ausgaenge:
+            ausgang.oeffnen(self)
         return f"Du öffnest den Ausgang mit {self.name}."
 
     def to_dict(self) -> dict:
@@ -325,6 +334,7 @@ class Equipment(Item):
     """Gemeinsames Verhalten für Gegenstände mit einem Ausrüstungsplatz."""
 
     @property
+    @abstractmethod
     def platz(self) -> str:
         """Gibt an, welchen Ausrüstungsplatz der Gegenstand belegt."""
         raise NotImplementedError(f"{type(self).__name__} muss platz selbst festlegen.")
@@ -335,16 +345,18 @@ class Equipment(Item):
     def benutze(
         self, spieler: Player, welt: GameWorld, *, ersetze: Equipment | None = None
     ) -> str:
+        if spieler.item_finden(self.item_id) is not self:
+            return f"Du besitzt {self.name} nicht."
+        # Die Benutzung einer anderen Ausrüstung bestätigt den Austausch.
+        if ersetze is None:
+            ersetze = spieler.ausruestung_zum_tauschen(self)
         if self.ausruesten(spieler, ersetze=ersetze):
             return f"Du rüstest {self.name} aus."
-        bisher = spieler.ausruestung_zum_tauschen(self)
-        if bisher is not None:
-            return f"Du hast bereits {bisher.name} ausgerüstet. Möchtest du stattdessen {self.name} ausrüsten?"
-        return f"Du besitzt {self.name} nicht."
+        return f"Du kannst {self.name} nicht ausrüsten."
 
 
 class Weapon(Equipment):
-    """Eine ausrüstbare Waffe; ein Austausch muss bestätigt werden.
+    """Eine ausrüstbare Waffe; die bisherige Waffe bleibt beim Wechsel im Inventar.
 
     >>> from game.characters import Player
     >>> schwert = Weapon("schwert", "Schwert", "Eine Klinge.", 3)
@@ -354,12 +366,10 @@ class Weapon(Equipment):
     True
     >>> figur.ausruesten(axt)
     False
-    >>> axt.benutze(figur, None)
-    'Du hast bereits Schwert ausgerüstet. Möchtest du stattdessen Axt ausrüsten?'
     >>> figur.ausruestung_zum_tauschen(axt) is schwert
     True
-    >>> figur.ausruesten(axt, ersetze=schwert)
-    True
+    >>> axt.benutze(figur, None)
+    'Du rüstest Axt aus.'
     >>> (figur.get_schaden_wert(), figur.item_finden("schwert") is schwert)
     (6, True)
     """
@@ -430,6 +440,7 @@ class Armor(Equipment):
 # Itemart wird hier mit einer Zeile eingetragen; from_dict braucht dann
 # keine if-Kette über die Typen (A3).
 ITEM_TYPEN: dict[str, type[Item]] = {
+    GenericItem.typ: GenericItem,
     Key.typ: Key,
     HealingPotion.typ: HealingPotion,
     Weapon.typ: Weapon,

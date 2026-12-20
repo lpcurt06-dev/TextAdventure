@@ -1,9 +1,12 @@
+from pathlib import Path
+
 
 class GameController:
 
-    def __init__(self, game, save_repository):
+    def __init__(self, game, save_repository, speicherpfad: str | Path = "savegame.json"):
         self.game = game
         self.save_repository = save_repository
+        self.speicherpfad = speicherpfad
 
     @property
     def game(self):
@@ -28,13 +31,23 @@ class GameController:
         self.spiel_laeuft = True
 
         try:
+            self._pruefe_spielende()
             while self.spiel_laeuft:
                 befehl = self.lese_befehle()
                 self.verarbeite_befehl(befehl)
+                if self.spiel_laeuft:
+                    self._pruefe_spielende()
         except EOFError:
             self.zeige_ausgabe("Eingabe beendet. Das Spiel wird beendet.")
         finally:
             # Den Status auch dann zurücksetzen, wenn die Eingabe endet.
+            self.spiel_laeuft = False
+
+    def _pruefe_spielende(self) -> None:
+        if self.game.spieler.ist_besiegt():
+            self.spiel_laeuft = False
+        elif self.game.pruefe_spielziel():
+            self.zeige_ausgabe("Herzlichen Glückwunsch! Du hast das Spielziel erreicht!")
             self.spiel_laeuft = False
 
     def lese_befehle(self) -> str:
@@ -113,6 +126,10 @@ class GameController:
                 self.zeige_ausgabe(self.game.inventar_anzeigen())
             case "angreifen":
                 self.zeige_ausgabe(self.game.angreifen())
+            case "speichern":
+                self.speichern()
+            case "laden":
+                self.laden()
             case "quit":
                 self.spiel_laeuft = False
             # Der Platzhalter _ greift, wenn kein anderer Befehl passt.
@@ -124,10 +141,18 @@ class GameController:
         
 
     def speichern(self) -> None:
-        self.save_repository.speichern() # Speichert den aktuellen Spielstand in der Datenbank
+        try:
+            self.save_repository.speichern(self.game, self.speicherpfad, ueberschreiben=True)
+            self.zeige_ausgabe("Spielstand erfolgreich gespeichert.")
+        except ValueError as fehler:
+            self.zeige_ausgabe(str(fehler))
 
     def laden(self) -> None:
-        self.save_repository.laden()  # Lädt den Spielstand aus der Datenbank
+        try:
+            self.game = self.save_repository.laden(self.speicherpfad)
+            self.zeige_ausgabe("Spielstand erfolgreich geladen.")
+        except ValueError as fehler:
+            self.zeige_ausgabe(str(fehler))
 
 
 if __name__ == "__main__":

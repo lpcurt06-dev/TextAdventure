@@ -1,0 +1,109 @@
+{
+    "raeume": {
+        "zelle": {
+            "raum_id": "zelle",
+            "name": "Zelle",
+            "beschreibung": "Eine dunkle Gefängniszelle.",
+            "items": [
+                {
+                    "typ": "key",
+                    "item_id": "schluessel",
+                    "name": "Torschlüssel",
+                    "beschreibung": "Öffnet das Gitter.",
+                    "verbrauchbar": false,
+                    "oeffnet_exit_id": "gitter"
+                },
+                {
+                    "typ": "healing_potion",
+                    "item_id": "trank",
+                    "name": "Heiltrank",
+                    "beschreibung": "Heilt 4 HP.",
+                    "verbrauchbar": true,
+                    "heil_wert": 4
+                },
+                {
+                    "typ": "weapon",
+                    "item_id": "schwert",
+                    "name": "Schwert",
+                    "beschreibung": "Eine einfache Klinge.",
+                    "verbrauchbar": false,
+                    "schadens_wert": 4
+                },
+                {
+                    "typ": "armor",
+                    "item_id": "ruestung",
+                    "name": "Rüstung",
+                    "beschreibung": "Schützt vor Schaden.",
+                    "verbrauchbar": false,
+                    "schutz_wert": 2
+                }
+            ],
+            "exits": {
+                "osten": {
+                    "exit_id": "gitter",
+                    "ziel_raum_id": "flur",
+                    "verschlossen": true
+                }
+            },
+            "gegner": null
+        },
+        "flur": {
+            "raum_id": "flur",
+            "name": "Flur",
+            "beschreibung": "Ein schmaler Gang mit einem Wächter.",
+            "items": [
+                {
+                    "typ": "weapon",
+                    "item_id": "axt",
+                    "name": "Axt",
+                    "beschreibung": "Eine schwere Axt.",
+                    "verbrauchbar": false,
+                    "schadens_wert": 6
+                }
+            ],
+            "exits": {
+                "westen": {
+                    "exit_id": "gitter",
+                    "ziel_raum_id": "zelle",
+                    "verschlossen": true
+                },
+                "norden": {
+                    "exit_id": "hoftor",
+                    "ziel_raum_id": "hof",
+                    "verschlossen": false
+                }
+            },
+            "gegner": {
+                "enemy_id": "wächter",
+                "name": "Wächter",
+                "max_hp": 8,
+                "hp": 8,
+                "schaden": 3,
+                "ist_boss": false
+            }
+        },
+        "hof": {
+            "raum_id": "hof",
+            "name": "Innenhof",
+            "beschreibung": "Der Endgegner bewacht den Ausgang.",
+            "items": [],
+            "exits": {
+                "sueden": {
+                    "exit_id": "hoftor",
+                    "ziel_raum_id": "flur",
+                    "verschlossen": false
+                }
+            },
+            "gegner": {
+                "enemy_id": "endgegner",
+                "name": "Endgegner",
+                "max_hp": 10,
+                "hp": 10,
+                "schaden": 4,
+                "ist_boss": true
+            }
+        }
+    },
+    "start_raum_id": "zelle",
+    "spielziel_raum_id": "hof"
+}

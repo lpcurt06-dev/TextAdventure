@@ -207,7 +207,7 @@ class Player(Figur):
         >>> figur.aktueller_raum_id
         'flur'
         """
-        if not isinstance(richtung, str) or not richtung.strip():
+        if self.ist_besiegt() or not isinstance(richtung, str) or not richtung.strip():
             return False
         raum = welt.get_room(self.aktueller_raum_id)
         if raum is None:
@@ -229,7 +229,8 @@ class Player(Figur):
         """Nimmt ein Item auf; doppelte IDs werden abgelehnt.
 
         >>> figur = Player("Ada", 10, "zelle")
-        >>> stein = Item("stein", "Stein", "Grau.")
+        >>> from game.items import GenericItem
+        >>> stein = GenericItem("stein", "Stein", "Grau.")
         >>> (figur.item_nehmen(stein), figur.item_nehmen(stein))
         (True, False)
         >>> figur.item_nehmen("kein Item")
@@ -318,7 +319,8 @@ class Player(Figur):
     def ausruesten(self, item: Item, *, ersetze: Equipment | None = None) -> bool:
         """Rüstet ein Inventar-Item aus und tauscht nur den bestätigten Gegenstand.
 
-        >>> figur = Player("Ada", 10, "zelle", inventar=[Item("stein", "Stein", "Grau.")])
+        >>> from game.items import GenericItem
+        >>> figur = Player("Ada", 10, "zelle", inventar=[GenericItem("stein", "Stein", "Grau.")])
         >>> figur.ausruesten(figur.item_finden("stein"))
         False
         """
@@ -397,6 +399,7 @@ class Player(Figur):
             raise ValueError("inventar muss eine Liste sein.")
         if "hp" not in daten:
             raise ValueError("Spielstand ohne hp ist unvollständig.")
+        pruefe_zahl(daten["hp"], "hp")
         inventar = [item_aus_dict(item) for item in inventar_daten]
         spieler = cls(
             daten.get("name"),
@@ -514,6 +517,7 @@ class Enemy(Figur):
             raise ValueError("Gegnerdaten müssen ein Objekt sein.")
         if "hp" not in daten:
             raise ValueError("Gegnerdaten ohne hp sind unvollständig.")
+        pruefe_zahl(daten["hp"], "hp")
         return cls(
             daten.get("name"),
             daten.get("max_hp"),
