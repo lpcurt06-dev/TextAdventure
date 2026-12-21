@@ -9,7 +9,7 @@ from save_game_repository import SaveGameRepository
 
 def erstelle_testspiel() -> Game:
     # Die ursprüngliche Welt separat aus der JSON-Datei laden.
-    welt_pfad = Path(__file__).with_name("testwelt.json")
+    welt_pfad = Path(__file__).resolve().parent / "savegames" / "welten" / "testwelt.json"
     welt = WorldRepository(welt_pfad).lade_welt()
 
     # Spieler mit 6 von 10 Lebenspunkten erstellen
@@ -29,8 +29,7 @@ if __name__ == "__main__":
     except ValueError as fehler:
         print(fehler)
     else:
-        speicherpfad = Path(__file__).with_name("savegame.json")
-        controller = GameController(spiel, SaveGameRepository(), speicherpfad)
+        controller = GameController(spiel, SaveGameRepository())
 
         print(spiel.spieler)
         print(spiel.umsehen())

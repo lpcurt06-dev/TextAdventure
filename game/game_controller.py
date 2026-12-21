@@ -1,12 +1,15 @@
 from pathlib import Path
 
 
+STANDARD_SPEICHERORDNER = Path(__file__).resolve().parents[1] / "savegames"
+
+
 class GameController:
 
-    def __init__(self, game, save_repository, speicherpfad: str | Path = "savegame.json"):
+    def __init__(self, game, save_repository, speicherordner: str | Path = STANDARD_SPEICHERORDNER):
         self.game = game
         self.save_repository = save_repository
-        self.speicherpfad = speicherpfad
+        self.speicherordner = Path(speicherordner)
 
     @property
     def game(self):
@@ -130,6 +133,22 @@ class GameController:
                 self.speichern()
             case "laden":
                 self.laden()
+            case "hilfe":
+                self.zeige_ausgabe("Verfügbare Befehle:\n"
+                                   "n - Gehe nach Norden\n"
+                                   "s - Gehe nach Süden\n"
+                                   "o - Gehe nach Osten\n"
+                                   "w - Gehe nach Westen\n"
+                                   "umsehen - Umsehen\n"
+                                   "nehmen - Item nehmen\n"
+                                   "ablegen - Item ablegen\n"
+                                   "benutzen - Item benutzen\n"
+                                   "inventar - Inventar anzeigen\n"
+                                   "angreifen - Angreifen\n"
+                                   "speichern - Spielstand speichern\n"
+                                   "laden - Spielstand laden\n"
+                                   "hilfe - Hilfe anzeigen\n"
+                                   "quit - Spiel beenden")
             case "quit":
                 self.spiel_laeuft = False
             # Der Platzhalter _ greift, wenn kein anderer Befehl passt.
@@ -141,16 +160,70 @@ class GameController:
         
 
     def speichern(self) -> None:
+        name = input("Name des Spielstands (Enter zum Abbrechen): ").strip()
+        if not name:
+            self.zeige_ausgabe("Speichern abgebrochen.")
+            return
         try:
-            self.save_repository.speichern(self.game, self.speicherpfad, ueberschreiben=True)
-            self.zeige_ausgabe("Spielstand erfolgreich gespeichert.")
+            pfad = self.save_repository.spielstand_pfad(self.speicherordner, name)
+            if not self.save_repository.speichern(self.game, pfad):
+                antwort = input(f"Spielstand '{pfad.stem}' existiert bereits. Überschreiben? (j/n): ").strip().lower()
+                if antwort not in {"j", "ja"}:
+                    self.zeige_ausgabe("Speichern abgebrochen.")
+                    return
+                self.save_repository.speichern(self.game, pfad, ueberschreiben=True)
+            self.zeige_ausgabe(f"Spielstand '{pfad.stem}' erfolgreich gespeichert.")
         except ValueError as fehler:
             self.zeige_ausgabe(str(fehler))
 
     def laden(self) -> None:
+        """Zeigt die vorhandenen Spielstände an und lädt die gewählte Nummer.
+
+        >>> from unittest.mock import patch
+        >>> from tempfile import TemporaryDirectory
+        >>> from main import erstelle_testspiel
+        >>> from save_game_repository import SaveGameRepository
+        >>> with TemporaryDirectory() as ordner:
+        ...     controller = GameController(erstelle_testspiel(), SaveGameRepository(), ordner)
+        ...     with patch("builtins.input", return_value="Anfang"):
+        ...         controller.verarbeite_befehl("speichern")
+        ...     controller.game.spieler.hp = 3
+        ...     with patch("builtins.input", return_value="Zwischenstand"):
+        ...         controller.verarbeite_befehl("speichern")
+        ...     with patch("builtins.input", return_value="1"):
+        ...         controller.verarbeite_befehl("laden")
+        ...     print(controller.game.spieler.hp)
+        Spielstand 'Anfang' erfolgreich gespeichert.
+        Spielstand 'Zwischenstand' erfolgreich gespeichert.
+        Verfügbare Spielstände:
+        1. Anfang
+        2. Zwischenstand
+        Spielstand 'Anfang' erfolgreich geladen.
+        6
+        """
         try:
-            self.game = self.save_repository.laden(self.speicherpfad)
-            self.zeige_ausgabe("Spielstand erfolgreich geladen.")
+            spielstaende = self.save_repository.liste_spielstaende(self.speicherordner)
+            if not spielstaende:
+                self.zeige_ausgabe("Es sind noch keine Spielstände vorhanden.")
+                return
+            self.zeige_ausgabe("Verfügbare Spielstände:")
+            for nummer, pfad in enumerate(spielstaende, start=1):
+                self.zeige_ausgabe(f"{nummer}. {pfad.stem}")
+
+            auswahl = input("Nummer des Spielstands (Enter zum Abbrechen): ").strip()
+            if not auswahl:
+                self.zeige_ausgabe("Laden abgebrochen.")
+                return
+            try:
+                nummer = int(auswahl)
+            except ValueError:
+                raise ValueError("Bitte gib eine gültige Nummer ein.") from None
+            if not 1 <= nummer <= len(spielstaende):
+                raise ValueError("Bitte gib eine gültige Nummer ein.")
+
+            pfad = spielstaende[nummer - 1]
+            self.game = self.save_repository.laden(pfad)
+            self.zeige_ausgabe(f"Spielstand '{pfad.stem}' erfolgreich geladen.")
         except ValueError as fehler:
             self.zeige_ausgabe(str(fehler))
 

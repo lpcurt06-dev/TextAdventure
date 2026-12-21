@@ -14,6 +14,33 @@ class SaveGameRepository:
     def __str__(self) -> str:
         return f"SaveGameRepository(save_games={self.save_games})"
 
+    def spielstand_pfad(self, ordner: str | Path, name: str) -> Path:
+        """Erstellt aus einem gültigen Spielstandnamen einen Dateipfad."""
+        name = name.strip()
+        if name.lower().endswith(".json"):
+            name = name[:-5].strip()
+        if not name or any(not zeichen.isalnum() and zeichen not in " _-" for zeichen in name):
+            raise ValueError("Der Name darf nur Buchstaben, Zahlen, Leerzeichen, '-' und '_' enthalten.")
+        reserviert = {"CON", "PRN", "AUX", "NUL"}
+        reserviert.update(
+            f"{praefix}{ziffer}" for praefix in ("COM", "LPT") for ziffer in "123456789¹²³"
+        )
+        if name.upper() in reserviert:
+            raise ValueError("Dieser Dateiname ist reserviert. Bitte wähle einen anderen Namen.")
+        return Path(ordner) / f"{name}.json"
+
+    def liste_spielstaende(self, ordner: str | Path) -> list[Path]:
+        """Gibt die gespeicherten JSON-Dateien in alphabetischer Reihenfolge zurück."""
+        try:
+            return sorted(
+                (pfad for pfad in Path(ordner).iterdir() if pfad.is_file() and pfad.suffix.lower() == ".json"),
+                key=lambda pfad: pfad.name.casefold(),
+            )
+        except FileNotFoundError:
+            return []
+        except OSError as fehler:
+            raise ValueError(f"Spielstände konnten nicht angezeigt werden: {fehler}") from fehler
+
     def speichern(self, game: Game, pfad: str | Path, *, ueberschreiben: bool = False) -> bool:
         """Speichert den Spielstand; eine vorhandene Datei nur mit ueberschreiben=True ersetzen."""
         ziel = Path(pfad)
