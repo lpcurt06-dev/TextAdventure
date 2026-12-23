@@ -88,11 +88,16 @@ class SaveGameRepository:
         """Stellt Spieler und Welt aus demselben gespeicherten Zustand wieder her.
 
         >>> from tempfile import TemporaryDirectory
-        >>> from main import erstelle_testspiel
-        >>> spiel = erstelle_testspiel()
-        >>> for item_id in ("schluessel", "trank", "schwert", "ruestung"):
+        >>> from game.tutorial import erstelle_tutorialspiel
+        >>> spiel = erstelle_tutorialspiel()
+        >>> _ = spiel.gehe("norden")
+        >>> _ = spiel.nehmen("tutorial_schluessel")
+        >>> _ = spiel.benutzen("tutorial_schluessel")
+        >>> _ = spiel.gehe("osten")
+        >>> for item_id in ("tutorial_schwert", "tutorial_ruestung", "tutorial_trank"):
         ...     _ = spiel.nehmen(item_id)
         ...     _ = spiel.benutzen(item_id)
+        >>> _ = spiel.gehe("sueden")
         >>> _ = spiel.gehe("osten")
         >>> _ = spiel.angreifen()
         >>> repo = SaveGameRepository()
@@ -105,33 +110,27 @@ class SaveGameRepository:
         ...     assert repo.speichern(spiel, pfad, ueberschreiben=True)
         ...     neuer_stand = repo.laden(pfad)
         >>> (kopie.spieler.aktueller_raum_id, kopie.spieler.hp)
-        ('flur', 9)
-        >>> kopie.spieler.waffe is kopie.spieler.item_finden("schwert")
+        ('tutorial_hof', 9)
+        >>> kopie.spieler.waffe is kopie.spieler.item_finden("tutorial_schwert")
         True
-        >>> kopie.spieler.item_finden("trank") is None
+        >>> kopie.spieler.ruestung is kopie.spieler.item_finden("tutorial_ruestung")
         True
-        >>> kopie.welt.get_room("zelle").get_ausgang("osten").ist_passierbar()
+        >>> kopie.spieler.item_finden("tutorial_trank") is None
         True
-        >>> kopie.welt.get_room("flur").enemy.hp
-        3
-        >>> neuer_stand.welt.get_room("flur").enemy is None
+        >>> kopie.welt.get_room("tutorial_siegelkammer").get_ausgang("osten").ist_passierbar()
+        True
+        >>> kopie.welt.get_room("tutorial_hof").enemy.hp
+        2
+        >>> neuer_stand.welt.get_room("tutorial_hof").enemy is None
         True
         """
         daten = self.lade_daten(pfad)
         try:
             welt = GameWorld.from_dict(daten.get("welt"))
             spieler = Player.from_dict(daten.get("spieler"))
-            if welt.get_room(spieler.aktueller_raum_id) is None:
-                raise ValueError(f"Der gespeicherte Spielerraum {spieler.aktueller_raum_id!r} existiert nicht.")
-
-            inventar_ids = {item.item_id for item in spieler.inventar}
-            for raum in welt.raeume.values():
-                for item in raum.items:
-                    if item.item_id in inventar_ids:
-                        raise ValueError(f"Item {item.item_id!r} liegt gleichzeitig im Raum und Inventar.")
+            return Game(welt, spieler)
         except ValueError as fehler:
             raise ValueError(f"Spielstand {pfad!r} ist ungültig: {fehler}") from fehler
-        return Game(welt, spieler)
 
     def lade_daten(self, pfad: str | Path) -> dict:
         """Liest die JSON-Daten eines Spielstands."""

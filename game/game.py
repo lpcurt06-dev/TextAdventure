@@ -1,3 +1,5 @@
+from game.characters import Player
+from game.world import GameWorld
 
 
 class Game:
@@ -12,6 +14,10 @@ class Game:
 
     @welt.setter
     def welt(self, value):
+        if not isinstance(value, GameWorld):
+            raise ValueError("welt muss eine GameWorld sein.")
+        if hasattr(self, "_spieler"):
+            self._pruefe_spielzustand(value, self._spieler)
         self._welt = value
 
     @property
@@ -20,33 +26,45 @@ class Game:
 
     @spieler.setter
     def spieler(self, value):
+        if not isinstance(value, Player):
+            raise ValueError("spieler muss ein Player sein.")
+        self._pruefe_spielzustand(self.welt, value)
         self._spieler = value
+
+    @staticmethod
+    def _pruefe_spielzustand(welt: GameWorld, spieler: Player) -> None:
+        if welt.get_room(spieler.aktueller_raum_id) is None:
+            raise ValueError("Der Spielerraum muss in der Spielwelt existieren.")
+        inventar_ids = {item.item_id for item in spieler.inventar}
+        for raum in welt.raeume.values():
+            for item in raum.items:
+                if item.item_id in inventar_ids:
+                    raise ValueError(f"Item {item.item_id!r} liegt gleichzeitig im Raum und Inventar.")
 
     def __str__(self) -> str:
         return f"Game(welt={self.welt}, spieler={self.spieler})"
 
     def gehe(self, richtung: str) -> str:
         """Bewegt den Spieler in die angegebene Richtung, wenn ein Ausgang vorhanden ist.
-        >>> from unittest.mock import Mock
-        >>> from game.world import Exit
-        >>> game = Game(None, None)
-        >>> game.spieler = Mock()
-        >>> game.welt = Mock()
-        >>> raum = Mock()
-
-        >>> game.spieler.ist_besiegt.return_value = False
-        >>> game.spieler.get_aktueller_raum_id.return_value = "raum1"
-        >>> game.welt.get_room.return_value = raum
+        >>> from game.world import Exit, Room
         >>> ausgang = Exit("tor", "raum2", verschlossen=True)
-        >>> raum.get_ausgang.return_value = ausgang
+        >>> raum = Room("raum1", "Start", "", {"norden": ausgang}, [], None)
+        >>> ziel = Room("raum2", "Flur", "", {}, [], None)
+        >>> welt = GameWorld({"raum1": raum, "raum2": ziel}, "raum1")
+        >>> game = Game(welt, Player("Ada", 10, "raum1"))
         >>> game.gehe("norden")
         'Der Ausgang in Richtung norden ist verschlossen.'
-        >>> game.spieler.bewegen.assert_not_called()
-        >>> raum.get_ausgang.return_value = Exit("tor", "raum2")
-        >>> game.spieler.bewegen.return_value = True
+        >>> game.spieler.aktueller_raum_id
+        'raum1'
+        >>> ausgang.verschlossen = False
         >>> game.gehe("norden")
         'Du gehst norden und befindest dich nun in Raum raum2.'
-        >>> game.spieler.bewegen.assert_called_once_with("norden", game.welt)
+        >>> game.spieler.aktueller_raum_id
+        'raum2'
+        >>> Game(welt, Player("Ada", 10, "unbekannt"))
+        Traceback (most recent call last):
+        ...
+        ValueError: Der Spielerraum muss in der Spielwelt existieren.
         """
         if self.spieler.ist_besiegt():
             return "Du bist besiegt und kannst dich nicht mehr bewegen."
@@ -73,7 +91,13 @@ class Game:
         raum = self.welt.get_room(raum_id)
         if raum is None:
             return "Der aktuelle Raum wurde nicht gefunden."
-        return raum.gebe_beschreibung()
+        entdeckungen = []
+        for richtung, ausgang in raum.ausgaenge.items():
+            if ausgang.versteckt:
+                for tuerseite in self.welt.finde_ausgaenge(ausgang.exit_id):
+                    tuerseite.versteckt = False
+                entdeckungen.append(f"Du entdeckst eine versteckte Tür in Richtung {richtung}!")
+        return "\n".join([*entdeckungen, raum.gebe_beschreibung()])
         
 
     def nehmen(self,item_id: str) -> str:

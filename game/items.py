@@ -176,7 +176,16 @@ class Item(ABC):
 
 
 class GenericItem(Item):
-    """Ein Gegenstand ohne besondere Wirkung, z. B. ein Stein."""
+    """Ein Gegenstand ohne besondere Wirkung, z. B. ein Stein.
+
+    >>> from game.characters import Player
+    >>> stein = GenericItem("stein", "Stein", "Ein grauer Stein.")
+    >>> spieler = Player("Ada", 10, "zelle", inventar=[stein])
+    >>> stein.benutze(spieler, None)
+    'Stein hat keine besondere Wirkung.'
+    >>> spieler.item_finden("stein") is stein
+    True
+    """
 
     def benutze(self, spieler: Player, welt: GameWorld) -> str:
         return f"{self.name} hat keine besondere Wirkung."
@@ -207,6 +216,10 @@ class Key(Item):
     True
     >>> "gewonnen" in spiel.gehe("osten")
     True
+    >>> Key("k", "Schlüssel", "Alt.", "")
+    Traceback (most recent call last):
+    ...
+    ValueError: oeffnet_exit_id muss ein nichtleerer Text sein.
     """
 
     typ = "key"
@@ -252,7 +265,7 @@ class Key(Item):
         raum = welt.get_room(spieler.get_aktueller_raum_id())
         if raum is None:
             return "Der aktuelle Raum wurde nicht gefunden."
-        hier = [a for a in raum.ausgaenge.values() if a.exit_id == self.oeffnet_exit_id]
+        hier = [a for a in raum.sichtbare_ausgaenge().values() if a.exit_id == self.oeffnet_exit_id]
         if not hier:
             return f"Hier passt {self.name} zu keinem Ausgang."
         ausgaenge = welt.finde_ausgaenge(self.oeffnet_exit_id)
@@ -281,6 +294,10 @@ class HealingPotion(Item):
     'Du benutzt Heiltrank und erhältst 3 Lebenspunkte zurück.'
     >>> (figur.hp, figur.item_finden("trank"))
     (8, None)
+    >>> HealingPotion("trank", "Heiltrank", "Heilt.", 0)
+    Traceback (most recent call last):
+    ...
+    ValueError: heil_wert muss eine ganze Zahl ab 1 sein.
     """
 
     typ = "healing_potion"
@@ -331,7 +348,20 @@ class HealingPotion(Item):
 
 
 class Equipment(Item):
-    """Gemeinsames Verhalten für Gegenstände mit einem Ausrüstungsplatz."""
+    """Gemeinsames Verhalten für Gegenstände mit einem Ausrüstungsplatz.
+
+    >>> from game.characters import Player
+    >>> waffe = Weapon("schwert", "Schwert", "Eine Klinge.", 4)
+    >>> spieler = Player("Ada", 10, "zelle")
+    >>> waffe.ausruesten(spieler)
+    False
+    >>> spieler.item_nehmen(waffe)
+    True
+    >>> waffe.benutze(spieler, None)
+    'Du rüstest Schwert aus.'
+    >>> spieler.get_schaden_wert()
+    5
+    """
 
     @property
     @abstractmethod
@@ -372,6 +402,10 @@ class Weapon(Equipment):
     'Du rüstest Axt aus.'
     >>> (figur.get_schaden_wert(), figur.item_finden("schwert") is schwert)
     (6, True)
+    >>> Weapon("schwert", "Schwert", "Klinge.", 0)
+    Traceback (most recent call last):
+    ...
+    ValueError: schadens_wert muss eine ganze Zahl ab 1 sein.
     """
 
     typ = "weapon"
@@ -409,6 +443,10 @@ class Armor(Equipment):
     'Du rüstest Panzer aus.'
     >>> figur.schaden_erhalten(5)
     8
+    >>> Armor("panzer", "Panzer", "Schutz.", 0)
+    Traceback (most recent call last):
+    ...
+    ValueError: schutz_wert muss eine ganze Zahl ab 1 sein.
     """
 
     typ = "armor"

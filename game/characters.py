@@ -39,6 +39,10 @@ class Figur:
     Traceback (most recent call last):
     ...
     ValueError: hp darf max_hp nicht überschreiten.
+    >>> Figur("Ada", 0)
+    Traceback (most recent call last):
+    ...
+    ValueError: max_hp muss eine ganze Zahl ab 1 sein.
     """
 
     def __init__(self, name: str, max_hp: int, hp: int | None = None) -> None:
@@ -97,6 +101,10 @@ class Player(Figur):
     Traceback (most recent call last):
     ...
     AttributeError: 'tuple' object has no attribute 'append'
+    >>> Player("Ada", 10, "zelle", waffe="Schwert")
+    Traceback (most recent call last):
+    ...
+    ValueError: waffe muss eine Waffe sein.
     """
 
     def __init__(
@@ -125,8 +133,12 @@ class Player(Figur):
         self._waffe: Weapon | None = None
         self._ruestung: Armor | None = None
         if waffe is not None:
+            if not isinstance(waffe, Item) or waffe.platz != "waffe":
+                raise ValueError("waffe muss eine Waffe sein.")
             self._wieder_ausruesten(waffe.item_id, "waffe")
         if ruestung is not None:
+            if not isinstance(ruestung, Item) or ruestung.platz != "ruestung":
+                raise ValueError("ruestung muss eine Rüstung sein.")
             self._wieder_ausruesten(ruestung.item_id, "ruestung")
 
     def __str__(self) -> str:
@@ -311,7 +323,7 @@ class Player(Figur):
 
     def ausruestung_zum_tauschen(self, item: Item) -> Equipment | None:
         """Liefert die bisherige Ausrüstung, für deren Austausch eine Zusage nötig ist."""
-        if item.platz is None or self.item_finden(item.item_id) is not item:
+        if not isinstance(item, Item) or item.platz is None or self.item_finden(item.item_id) is not item:
             return None
         bisher = getattr(self, item.platz)
         return bisher if bisher is not item else None
@@ -324,7 +336,7 @@ class Player(Figur):
         >>> figur.ausruesten(figur.item_finden("stein"))
         False
         """
-        if item.platz is None or self.item_finden(item.item_id) is not item:
+        if not isinstance(item, Item) or item.platz is None or self.item_finden(item.item_id) is not item:
             return False
         bisher = getattr(self, item.platz)
         if bisher is item:
@@ -431,6 +443,10 @@ class Enemy(Figur):
     0
     >>> Enemy("Großer Wächter", 5, 1).enemy_id
     'großer_wächter'
+    >>> Enemy("Wächter", 5, 0)
+    Traceback (most recent call last):
+    ...
+    ValueError: schaden muss eine ganze Zahl ab 1 sein.
     """
 
     def __init__(

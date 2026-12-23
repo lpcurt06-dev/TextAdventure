@@ -1,0 +1,232 @@
+{
+    "raeume": {
+        "startzelle": {
+            "raum_id": "startzelle",
+            "name": "Verlassene Kerkerzelle",
+            "beschreibung": "Du erwachst auf kaltem Stein. Zerbrochene Ketten liegen neben dir. Durch den offenen Durchgang nach Norden zieht der Geruch alter Bücher, im Osten flackert Licht. Irgendwo über dir muss es einen Weg in die Freiheit geben.",
+            "items": [
+                {
+                    "typ": "weapon",
+                    "item_id": "kerkerdolch",
+                    "name": "Rostiger Dolch",
+                    "beschreibung": "Eine kleine Klinge, die dir im Kampf gegen die Kreaturen des Kerkers einen Vorteil bietet.",
+                    "schadens_wert": 2
+                },
+                {
+                    "typ": "healing_potion",
+                    "item_id": "zellentrank",
+                    "name": "Kleiner Heiltrank",
+                    "beschreibung": "Ein versiegeltes Fläschchen aus dem Besitz eines früheren Gefangenen.",
+                    "heil_wert": 5
+                }
+            ],
+            "exits": {
+                "norden": {
+                    "exit_id": "bibliotheksgang",
+                    "ziel_raum_id": "bibliothek",
+                    "verschlossen": false
+                },
+                "osten": {
+                    "exit_id": "vorratsgang",
+                    "ziel_raum_id": "essenskammer",
+                    "verschlossen": false
+                }
+            },
+            "gegner": null
+        },
+        "bibliothek": {
+            "raum_id": "bibliothek",
+            "name": "Bibliothek der Verbannten",
+            "beschreibung": "Verstaubte Regale und verwitterte Schriftrollen säumen die Wände. Ein steinernes Pult steht im Halbdunkel. Das Gitter im Osten führt zur Waffenkammer, das steinerne Tor im Norden in die Tiefen des Kerkers.",
+            "items": [
+                {
+                    "typ": "key",
+                    "item_id": "waffenschluessel",
+                    "name": "Schlüssel der Waffenkammer",
+                    "beschreibung": "Öffnet das eiserne Gitter zwischen Bibliothek und Waffenkammer.",
+                    "oeffnet_exit_id": "waffengitter"
+                },
+                {
+                    "typ": "key",
+                    "item_id": "runensiegel",
+                    "name": "Runensiegel",
+                    "beschreibung": "Eine steinerne Scheibe mit einer rätselhaften Rune. Die Chronik erwähnt einen verborgenen Durchgang in der dunklen Ruine.",
+                    "oeffnet_exit_id": "geheimpforte"
+                },
+                {
+                    "typ": "item",
+                    "item_id": "kerkerchronik",
+                    "name": "Chronik des Kerkers",
+                    "beschreibung": "Die Schrift verrät: Hinter der dunklen Ruine liegt eine letzte Pforte. Sieh dich dort genau um und setze das Runensiegel in die entdeckte Vertiefung ein. Der Kerkermeister bewacht den Weg in die Freiheit.",
+                    "verbrauchbar": false
+                }
+            ],
+            "exits": {
+                "sueden": {
+                    "exit_id": "bibliotheksgang",
+                    "ziel_raum_id": "startzelle",
+                    "verschlossen": false
+                },
+                "osten": {
+                    "exit_id": "waffengitter",
+                    "ziel_raum_id": "waffenkammer",
+                    "verschlossen": true
+                },
+                "norden": {
+                    "exit_id": "hoehlenpforte",
+                    "ziel_raum_id": "ruine",
+                    "verschlossen": true
+                }
+            },
+            "gegner": null
+        },
+        "essenskammer": {
+            "raum_id": "essenskammer",
+            "name": "Essenskammer",
+            "beschreibung": "Zwischen morschen Fässern und verfaultem Proviant verlaufen tiefe Nagespuren. Im Regal stehen staubige Fläschchen. Ein offener Gang führt nach Norden.",
+            "items": [
+                {
+                    "typ": "healing_potion",
+                    "item_id": "kraeutertrank",
+                    "name": "Kräuterheiltrank",
+                    "beschreibung": "Ein kräftiger, aus Heilkräutern gebrauter Trank.",
+                    "heil_wert": 6
+                }
+            ],
+            "exits": {
+                "westen": {
+                    "exit_id": "vorratsgang",
+                    "ziel_raum_id": "startzelle",
+                    "verschlossen": false
+                },
+                "norden": {
+                    "exit_id": "vorratsstiege",
+                    "ziel_raum_id": "waffenkammer",
+                    "verschlossen": false
+                }
+            },
+            "gegner": {
+                "enemy_id": "kerkerratte",
+                "name": "Kerkerratte",
+                "max_hp": 4,
+                "hp": 4,
+                "schaden": 2,
+                "ist_boss": false
+            }
+        },
+        "waffenkammer": {
+            "raum_id": "waffenkammer",
+            "name": "Waffenkammer",
+            "beschreibung": "Zerschlagene Schilde und rostige Kettenhemden hängen an der Wand. Neben einem Schlüsselbrett steht eine massige Waffenhalterung. Auf den Steinplatten zeichnen sich schwere Stiefelspuren ab.",
+            "items": [
+                {
+                    "typ": "weapon",
+                    "item_id": "kurzschwert",
+                    "name": "Kurzschwert",
+                    "beschreibung": "Eine gut erhaltene Klinge aus den Beständen der Kerkerwache.",
+                    "schadens_wert": 4
+                },
+                {
+                    "typ": "armor",
+                    "item_id": "lederwams",
+                    "name": "Verstärktes Lederwams",
+                    "beschreibung": "Eine leichte Rüstung mit verstärkten Lederschichten.",
+                    "schutz_wert": 2
+                },
+                {
+                    "typ": "key",
+                    "item_id": "hoehlenpfortenschluessel",
+                    "name": "Schlüssel zur Ruine",
+                    "beschreibung": "Öffnet das steinerne Nordtor in der Bibliothek.",
+                    "oeffnet_exit_id": "hoehlenpforte"
+                }
+            ],
+            "exits": {
+                "westen": {
+                    "exit_id": "waffengitter",
+                    "ziel_raum_id": "bibliothek",
+                    "verschlossen": true
+                },
+                "sueden": {
+                    "exit_id": "vorratsstiege",
+                    "ziel_raum_id": "essenskammer",
+                    "verschlossen": false
+                }
+            },
+            "gegner": {
+                "enemy_id": "kerkerwache",
+                "name": "Kerkerwache",
+                "max_hp": 9,
+                "hp": 9,
+                "schaden": 3,
+                "ist_boss": false
+            }
+        },
+        "ruine": {
+            "raum_id": "ruine",
+            "name": "Dunkle Ruine",
+            "beschreibung": "Die gemauerten Gänge gehen in eine natürliche Höhle über. Schwach leuchtende Runen zeichnen sich in der Finsternis ab. Zwischen den Trümmern spürst du einen unerwarteten Luftzug. Vielleicht lohnt es sich, den Raum genauer zu untersuchen.",
+            "items": [
+                {
+                    "typ": "weapon",
+                    "item_id": "runenaxt",
+                    "name": "Runenaxt",
+                    "beschreibung": "Eine schwere Axt mit glimmenden Runen auf der Klinge.",
+                    "schadens_wert": 6
+                },
+                {
+                    "typ": "healing_potion",
+                    "item_id": "runentrank",
+                    "name": "Großer Heiltrank",
+                    "beschreibung": "Ein alter alchemistischer Trank mit verbliebener Heilkraft.",
+                    "heil_wert": 6
+                }
+            ],
+            "exits": {
+                "sueden": {
+                    "exit_id": "hoehlenpforte",
+                    "ziel_raum_id": "bibliothek",
+                    "verschlossen": true
+                },
+                "westen": {
+                    "exit_id": "geheimpforte",
+                    "ziel_raum_id": "geheimer_raum",
+                    "verschlossen": true,
+                    "versteckt": true
+                }
+            },
+            "gegner": {
+                "enemy_id": "schattenwaechter",
+                "name": "Schattenwächter",
+                "max_hp": 12,
+                "hp": 12,
+                "schaden": 4,
+                "ist_boss": false
+            }
+        },
+        "geheimer_raum": {
+            "raum_id": "geheimer_raum",
+            "name": "Geheimer Raum – Kammer der Ketten",
+            "beschreibung": "Hinter der verborgenen Pforte öffnet sich eine uralte Kammer. Ferne Sterne leuchten durch einen Torbogen, doch eine Gestalt in geschwärzter Rüstung steht zwischen dir und der Freiheit. Der Kerkermeister erhebt seine Klinge.",
+            "items": [],
+            "exits": {
+                "osten": {
+                    "exit_id": "geheimpforte",
+                    "ziel_raum_id": "ruine",
+                    "verschlossen": true,
+                    "versteckt": true
+                }
+            },
+            "gegner": {
+                "enemy_id": "kerkermeister",
+                "name": "Kerkermeister",
+                "max_hp": 18,
+                "hp": 18,
+                "schaden": 6,
+                "ist_boss": true
+            }
+        }
+    },
+    "start_raum_id": "startzelle",
+    "spielziel_raum_id": "geheimer_raum"
+}

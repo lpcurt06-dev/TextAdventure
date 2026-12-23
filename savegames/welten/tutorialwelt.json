@@ -1,0 +1,136 @@
+{
+    "raeume": {
+        "tutorial_zelle": {
+            "raum_id": "tutorial_zelle",
+            "name": "Runenzelle",
+            "beschreibung": "Blasse Runen leuchten an der Steinwand. Ein Übungsstein liegt neben einer alten Fackel. Ein offener Gang führt nach Norden.",
+            "items": [
+                {
+                    "typ": "item",
+                    "item_id": "tutorial_stein",
+                    "name": "Übungsstein",
+                    "beschreibung": "Ein gewöhnlicher Stein zum Üben von Aufnehmen, Inventar und Ablegen.",
+                    "verbrauchbar": false
+                }
+            ],
+            "exits": {
+                "norden": {
+                    "exit_id": "tutorial_zellengang",
+                    "ziel_raum_id": "tutorial_siegelkammer",
+                    "verschlossen": false
+                }
+            },
+            "gegner": null
+        },
+        "tutorial_siegelkammer": {
+            "raum_id": "tutorial_siegelkammer",
+            "name": "Siegelkammer",
+            "beschreibung": "Ein eisernes Gitter versperrt den Weg nach Osten. Auf einem Sockel liegt ein Schlüssel mit demselben Runenzeichen wie das Schloss.",
+            "items": [
+                {
+                    "typ": "key",
+                    "item_id": "tutorial_schluessel",
+                    "name": "Runenschlüssel",
+                    "beschreibung": "Öffnet das Gitter zur Waffenkammer.",
+                    "oeffnet_exit_id": "tutorial_siegelgitter"
+                }
+            ],
+            "exits": {
+                "sueden": {
+                    "exit_id": "tutorial_zellengang",
+                    "ziel_raum_id": "tutorial_zelle",
+                    "verschlossen": false
+                },
+                "osten": {
+                    "exit_id": "tutorial_siegelgitter",
+                    "ziel_raum_id": "tutorial_waffenkammer",
+                    "verschlossen": true
+                }
+            },
+            "gegner": null
+        },
+        "tutorial_waffenkammer": {
+            "raum_id": "tutorial_waffenkammer",
+            "name": "Waffenkammer",
+            "beschreibung": "Auf einer Werkbank ruhen eine alte Übungsklinge und eine leichte Rüstung. Eine Phiole mit Heiltrank schimmert im Fackelschein.",
+            "items": [
+                {
+                    "typ": "weapon",
+                    "item_id": "tutorial_schwert",
+                    "name": "Übungsschwert",
+                    "beschreibung": "Eine stumpfe, aber wirksame Klinge für die bevorstehende Prüfung.",
+                    "schadens_wert": 3
+                },
+                {
+                    "typ": "armor",
+                    "item_id": "tutorial_ruestung",
+                    "name": "Übungsrüstung",
+                    "beschreibung": "Ein leichter Lederpanzer, der eingehenden Schaden verringert.",
+                    "schutz_wert": 1
+                },
+                {
+                    "typ": "healing_potion",
+                    "item_id": "tutorial_trank",
+                    "name": "Heiltrank",
+                    "beschreibung": "Stellt bis zu 4 Lebenspunkte wieder her.",
+                    "heil_wert": 4
+                }
+            ],
+            "exits": {
+                "westen": {
+                    "exit_id": "tutorial_siegelgitter",
+                    "ziel_raum_id": "tutorial_siegelkammer",
+                    "verschlossen": true
+                },
+                "sueden": {
+                    "exit_id": "tutorial_archivgang",
+                    "ziel_raum_id": "tutorial_archiv",
+                    "verschlossen": false
+                }
+            },
+            "gegner": null
+        },
+        "tutorial_archiv": {
+            "raum_id": "tutorial_archiv",
+            "name": "Archiv der Runen",
+            "beschreibung": "Ein staubiges Buch liegt auf einem steinernen Pult. Die Runen darin erzählen, wie Erinnerungen bewahrt und wiederhergestellt werden.",
+            "items": [],
+            "exits": {
+                "norden": {
+                    "exit_id": "tutorial_archivgang",
+                    "ziel_raum_id": "tutorial_waffenkammer",
+                    "verschlossen": false
+                },
+                "osten": {
+                    "exit_id": "tutorial_hofeingang",
+                    "ziel_raum_id": "tutorial_hof",
+                    "verschlossen": false
+                }
+            },
+            "gegner": null
+        },
+        "tutorial_hof": {
+            "raum_id": "tutorial_hof",
+            "name": "Prüfungshof",
+            "beschreibung": "Ein belebter steinerner Übungswächter steht vor einem Torbogen. Über dem Tor leuchtet das letzte Runenzeichen.",
+            "items": [],
+            "exits": {
+                "westen": {
+                    "exit_id": "tutorial_hofeingang",
+                    "ziel_raum_id": "tutorial_archiv",
+                    "verschlossen": false
+                }
+            },
+            "gegner": {
+                "enemy_id": "tutorial_waechter",
+                "name": "Runenwächter",
+                "max_hp": 6,
+                "hp": 6,
+                "schaden": 2,
+                "ist_boss": true
+            }
+        }
+    },
+    "start_raum_id": "tutorial_zelle",
+    "spielziel_raum_id": "tutorial_hof"
+}

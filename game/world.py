@@ -10,6 +10,23 @@ RICHTUNGEN = {"norden", "sueden", "osten", "westen"}
 
 
 class GameWorld:
+    """Verwaltet die Räume und überprüft ihre Beziehungen.
+
+    >>> zelle = Room("zelle", "Zelle", "", {}, [], None)
+    >>> welt = GameWorld({"zelle": zelle}, "zelle")
+    >>> welt.get_start_room() is zelle
+    True
+    >>> welt.start_raum_id = "fehlt"
+    Traceback (most recent call last):
+    ...
+    ValueError: Der Startraum 'fehlt' existiert nicht.
+    >>> welt.start_raum_id
+    'zelle'
+    >>> GameWorld({"zelle": zelle}, "fehlt")
+    Traceback (most recent call last):
+    ...
+    ValueError: Der Startraum 'fehlt' existiert nicht.
+    """
 
     def __init__(
         self, raeume: dict[str, Room], start_raum_id: str,
@@ -21,7 +38,7 @@ class GameWorld:
 
     @property
     def raeume(self):
-        return self._raeume
+        return dict(self._raeume)
 
     @raeume.setter
     def raeume(self, value):
@@ -29,6 +46,7 @@ class GameWorld:
             raise ValueError("raeume muss ein Dictionary mit Raum-IDs sein.")
 
         item_ids = set()
+        gegner_ids = set()
         verbindungen = {}
         for raum_id, raum in value.items():
             if not isinstance(raum, Room) or raum_id != raum.raum_id:
@@ -41,6 +59,10 @@ class GameWorld:
                 if item.item_id in item_ids:
                     raise ValueError(f"Doppelte Item-ID {item.item_id!r} in der Welt.")
                 item_ids.add(item.item_id)
+            if raum.enemy is not None:
+                if raum.enemy.enemy_id in gegner_ids:
+                    raise ValueError(f"Doppelte Gegner-ID {raum.enemy.enemy_id!r} in der Welt.")
+                gegner_ids.add(raum.enemy.enemy_id)
 
         for exit_id, ausgaenge in verbindungen.items():
             if len(ausgaenge) == 1:
@@ -52,12 +74,14 @@ class GameWorld:
                 raise ValueError(f"Die Türseiten {exit_id!r} führen nicht zueinander.")
             if ausgang_a.verschlossen != ausgang_b.verschlossen:
                 raise ValueError(f"Die Türseiten {exit_id!r} haben unterschiedliche Schlosszustände.")
+            if ausgang_a.versteckt != ausgang_b.versteckt:
+                raise ValueError(f"Die Türseiten {exit_id!r} haben unterschiedliche Sichtbarkeit.")
 
         start = getattr(self, "_start_raum_id", None)
         if start is not None and start not in value:
             raise ValueError(f"Der Startraum {start!r} existiert nicht.")
         self._pruefe_zielraum(value, getattr(self, "_spielziel_raum_id", None))
-        self._raeume = value
+        self._raeume = dict(value)
 
     @property
     def start_raum_id(self):
@@ -94,7 +118,7 @@ class GameWorld:
         return f"GameWorld(raeume={self.raeume}, start_raum_id={self.start_raum_id})"
 
     def get_room(self, raum_id: str) -> Room | None:
-        return self.raeume.get(raum_id)  # Gibt den Raum mit der angegebenen raum_id zurück, falls vorhanden, sonst None
+        return self._raeume.get(raum_id) if isinstance(raum_id, str) else None
 
     def get_start_room(self) -> Room:
         return self.raeume.get(self.start_raum_id)  # Gibt den Start-Raum zurück, basierend auf der start_raum_id
@@ -134,6 +158,28 @@ class GameWorld:
         return cls(raeume, daten.get("start_raum_id"), daten.get("spielziel_raum_id"))
 
 class Room:
+    """Enthält Gegenstände, Ausgänge und einen möglichen Gegner.
+
+    >>> from game.items import GenericItem
+    >>> raum = Room("zelle", "Zelle", "Dunkel.", {}, [], None)
+    >>> stein = GenericItem("stein", "Stein", "Ein grauer Stein.")
+    >>> raum.item_hinzufuegen(stein)
+    >>> raum.item_finden("stein") is stein
+    True
+    >>> raum.item_hinzufuegen(stein)
+    Traceback (most recent call last):
+    ...
+    ValueError: Item 'stein' liegt bereits im Raum.
+    >>> raum.items.clear()
+    >>> raum.item_entfernen("stein") is stein
+    True
+    >>> raum.items
+    []
+    >>> Room("", "Zelle", "", {}, [], None)
+    Traceback (most recent call last):
+    ...
+    ValueError: raum_id muss ein nichtleerer Text sein.
+    """
 
     def __init__(self,raum_id: str,name: str,beschreibung: str,ausgaenge: dict[str, Exit],items: list[Item],enemy: Enemy | None):
         self.raum_id = raum_id
@@ -171,7 +217,7 @@ class Room:
 
     @property
     def ausgaenge(self):
-        return self._ausgaenge
+        return dict(self._ausgaenge)
 
     @ausgaenge.setter
     def ausgaenge(self, value):
@@ -180,11 +226,11 @@ class Room:
         for richtung, ausgang in value.items():
             if richtung not in RICHTUNGEN or not isinstance(ausgang, Exit):
                 raise ValueError(f"Ungültiger Ausgang in Richtung {richtung!r}.")
-        self._ausgaenge = value
+        self._ausgaenge = dict(value)
 
     @property
     def items(self):
-        return self._items
+        return list(self._items)
 
     @items.setter
     def items(self, value):
@@ -193,7 +239,7 @@ class Room:
         item_ids = [item.item_id for item in value]
         if len(item_ids) != len(set(item_ids)):
             raise ValueError("Ein Raum darf keine doppelten Item-IDs enthalten.")
-        self._items = value
+        self._items = list(value)
 
     @property
     def enemy(self):
@@ -209,7 +255,11 @@ class Room:
         return f"Room(raum_id={self.raum_id}, name={self.name}, beschreibung={self.beschreibung}, ausgaenge={self.ausgaenge}, items={self.items}, enemy={self.enemy})"
 
     def gebe_beschreibung(self) -> str:
-        return f"{self.name}\n{self.beschreibung}\nAusgänge: {', '.join(self.ausgaenge.keys())}\nItems: {', '.join(item.name for item in self.items)}\nEnemy: {self.enemy.name if self.enemy else 'Kein Gegner'}"   # Ausgabe der Raum-Beschreibung, der verfügbaren Ausgänge, der Items und des Gegners (falls vorhanden)
+        return f"{self.name}\n{self.beschreibung}\nAusgänge: {', '.join(self.sichtbare_ausgaenge())}\nItems: {', '.join(item.name for item in self.items)}\nEnemy: {self.enemy.name if self.enemy else 'Kein Gegner'}"
+
+    def sichtbare_ausgaenge(self) -> dict[str, Exit]:
+        """Listet die Ausgänge auf, die der Spieler bereits sehen kann."""
+        return {richtung: ausgang for richtung, ausgang in self.ausgaenge.items() if not ausgang.versteckt}
         
 
     def item_hinzufuegen(self,item: Item) -> None:
@@ -217,7 +267,7 @@ class Room:
             raise ValueError("Nur Gegenstände können in einen Raum gelegt werden.")
         if self.item_finden(item.item_id) is not None:
             raise ValueError(f"Item {item.item_id!r} liegt bereits im Raum.")
-        self.items.append(item)
+        self._items.append(item)
         
 
     def item_finden(self, item_id: str) -> Item | None:
@@ -227,11 +277,12 @@ class Room:
         item = self.item_finden(item_id)
         if item is None:
             raise ValueError(f"Item mit ID {item_id} nicht im Raum vorhanden.")
-        self.items.remove(item)
+        self._items.remove(item)
         return item
 
     def get_ausgang(self, richtung: str) -> Exit | None:
-        return self.ausgaenge.get(richtung)  # Gibt den Ausgang in der angegebenen Richtung zurück, falls vorhanden, sonst None
+        ausgang = self._ausgaenge.get(richtung) if isinstance(richtung, str) else None
+        return ausgang if ausgang is not None and not ausgang.versteckt else None
 
     def to_dict(self) -> dict:
         return {
@@ -276,11 +327,32 @@ class Room:
         )
 
 class Exit:
+    """Prüft Sichtbarkeit, Schlosszustand und passenden Schlüssel.
 
-    def __init__(self,exit_id: str,ziel_raum_id: str,verschlossen: bool=False):
+    >>> tor = Exit("tor", "hof", verschlossen=True, versteckt=True)
+    >>> schluessel = Key("schluessel", "Schlüssel", "Alt.", "tor")
+    >>> tor.oeffnen(schluessel)
+    False
+    >>> tor.versteckt = False
+    >>> tor.oeffnen(schluessel)
+    True
+    >>> tor.ist_passierbar()
+    True
+    >>> tor.verschlossen = "nein"
+    Traceback (most recent call last):
+    ...
+    ValueError: verschlossen muss True oder False sein.
+    >>> Exit("tor", "hof", versteckt="ja")
+    Traceback (most recent call last):
+    ...
+    ValueError: versteckt muss True oder False sein.
+    """
+
+    def __init__(self, exit_id: str, ziel_raum_id: str, verschlossen: bool = False, *, versteckt: bool = False):
         self.exit_id = exit_id
         self.ziel_raum_id = ziel_raum_id
         self.verschlossen = verschlossen
+        self.versteckt = versteckt
 
     def __str__(self) -> str:
         return f"Exit(exit_id={self.exit_id}, ziel_raum_id={self.ziel_raum_id}, verschlossen={self.verschlossen})"
@@ -311,15 +383,25 @@ class Exit:
             raise ValueError("verschlossen muss True oder False sein.")
         self._verschlossen = value
 
+    @property
+    def versteckt(self) -> bool:
+        return self._versteckt
+
+    @versteckt.setter
+    def versteckt(self, value: bool) -> None:
+        if type(value) is not bool:
+            raise ValueError("versteckt muss True oder False sein.")
+        self._versteckt = value
+
     def oeffnen(self,key: Key) -> bool:
         # Die im Schlüssel gespeicherte ID bestimmt, welchen Ausgang er öffnet.
-        if key.oeffnet_exit_id == self.exit_id:
+        if isinstance(key, Key) and not self.versteckt and key.oeffnet_exit_id == self.exit_id:
             self.verschlossen = False
             return True
         return False
 
     def ist_passierbar(self) -> bool:
-        return not self.verschlossen  # Gibt True zurück, wenn der Ausgang nicht verschlossen ist, sonst False
+        return not self.versteckt and not self.verschlossen
 
     def to_dict(self) -> dict:
         """Speichert das Ziel und den aktuellen Zustand des Ausgangs."""
@@ -327,6 +409,7 @@ class Exit:
             "exit_id": self.exit_id,
             "ziel_raum_id": self.ziel_raum_id,
             "verschlossen": self.verschlossen,
+            "versteckt": self.versteckt,
         }
 
     @classmethod
@@ -337,10 +420,22 @@ class Exit:
             pruefe_text(daten.get("exit_id"), "exit_id"),
             pruefe_text(daten.get("ziel_raum_id"), "ziel_raum_id"),
             daten.get("verschlossen"),
+            versteckt=daten.get("versteckt", False),
         )
 
 
 class WorldRepository:
+    """Lädt validierte Weltdaten unabhängig von der Spielsteuerung.
+
+    >>> start = Room("start", "Start", "", {}, [], None)
+    >>> daten = GameWorld({"start": start}, "start").to_dict()
+    >>> WorldRepository(daten).lade_welt().get_start_room().name
+    'Start'
+    >>> WorldRepository(42)
+    Traceback (most recent call last):
+    ...
+    ValueError: world_data muss ein Dictionary oder ein Dateipfad sein.
+    """
 
     def __init__(self, world_data):
         self.world_data = world_data
@@ -351,6 +446,8 @@ class WorldRepository:
 
     @world_data.setter
     def world_data(self, value):
+        if not isinstance(value, (dict, str, Path)):
+            raise ValueError("world_data muss ein Dictionary oder ein Dateipfad sein.")
         self._world_data = value
 
     def __str__(self) -> str:
