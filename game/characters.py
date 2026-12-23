@@ -97,6 +97,12 @@ class Player(Figur):
     7
     >>> str(figur)
     'Ada: 7/10 Lebenspunkte, Raum zelle'
+    >>> figur.aktueller_raum_id = "unbekannt"  # doctest: +IGNORE_EXCEPTION_DETAIL
+    Traceback (most recent call last):
+    ...
+    AttributeError:
+    >>> figur.aktueller_raum_id
+    'zelle'
     >>> figur.inventar.append("kein Item")
     Traceback (most recent call last):
     ...
@@ -120,7 +126,7 @@ class Player(Figur):
         ruestung: Armor | None = None,
     ) -> None:
         super().__init__(name, max_hp, hp)
-        self.aktueller_raum_id = aktueller_raum_id
+        self._aktueller_raum_id = pruefe_text(aktueller_raum_id, "aktueller_raum_id")
         self.schadens_wert = schadens_wert
 
         if inventar is not None and not isinstance(inventar, list):
@@ -148,11 +154,8 @@ class Player(Figur):
 
     @property
     def aktueller_raum_id(self) -> str:
+        """Die Position kann nur über eine geprüfte Bewegung geändert werden."""
         return self._aktueller_raum_id
-
-    @aktueller_raum_id.setter
-    def aktueller_raum_id(self, wert: str) -> None:
-        self._aktueller_raum_id = pruefe_text(wert, "aktueller_raum_id")
 
     @property
     def schadens_wert(self) -> int:
@@ -229,7 +232,7 @@ class Player(Figur):
             return False
         if welt.get_room(ausgang.ziel_raum_id) is None:
             return False
-        self.aktueller_raum_id = ausgang.ziel_raum_id
+        self._aktueller_raum_id = ausgang.ziel_raum_id
         return True
 
     # --- Inventar -----------------------------------------------------------

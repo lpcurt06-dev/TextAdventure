@@ -94,8 +94,7 @@ class Game:
         entdeckungen = []
         for richtung, ausgang in raum.ausgaenge.items():
             if ausgang.versteckt:
-                for tuerseite in self.welt.finde_ausgaenge(ausgang.exit_id):
-                    tuerseite.versteckt = False
+                ausgang.versteckt = False  # Der gemeinsame Zustand gilt für beide Türseiten.
                 entdeckungen.append(f"Du entdeckst eine versteckte Tür in Richtung {richtung}!")
         return "\n".join([*entdeckungen, raum.gebe_beschreibung()])
         

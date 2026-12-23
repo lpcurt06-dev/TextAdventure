@@ -265,15 +265,16 @@ class Key(Item):
         raum = welt.get_room(spieler.get_aktueller_raum_id())
         if raum is None:
             return "Der aktuelle Raum wurde nicht gefunden."
-        hier = [a for a in raum.sichtbare_ausgaenge().values() if a.exit_id == self.oeffnet_exit_id]
-        if not hier:
+        ausgang = next(
+            (a for a in raum.sichtbare_ausgaenge().values() if a.exit_id == self.oeffnet_exit_id),
+            None,
+        )
+        if ausgang is None:
             return f"Hier passt {self.name} zu keinem Ausgang."
-        ausgaenge = welt.finde_ausgaenge(self.oeffnet_exit_id)
-        if all(a.ist_passierbar() for a in ausgaenge):
+        if ausgang.ist_passierbar():
             return "Dieser Ausgang ist bereits offen."
-        # Beide Seiten einer Tür teilen sich die exit_id und werden gemeinsam geöffnet.
-        for ausgang in ausgaenge:
-            ausgang.oeffnen(self)
+        # Der gemeinsame Türzustand öffnet auch die Gegenseite.
+        ausgang.oeffnen(self)
         return f"Du öffnest den Ausgang mit {self.name}."
 
     def to_dict(self) -> dict:

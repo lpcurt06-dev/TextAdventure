@@ -26,33 +26,69 @@ class GameWorld:
     Traceback (most recent call last):
     ...
     ValueError: Der Startraum 'fehlt' existiert nicht.
+    >>> welt.raeume = {}  # doctest: +IGNORE_EXCEPTION_DETAIL
+    Traceback (most recent call last):
+    ...
+    AttributeError:
+    >>> welt.get_room("zelle") is zelle
+    True
+
+    Zusammengehörige Türseiten teilen ihren Zustand auch nach dem Laden.
+
+    >>> hin = Exit("tor", "b", verschlossen=True, versteckt=True)
+    >>> zurueck = Exit("tor", "a", verschlossen=True, versteckt=True)
+    >>> a = Room("a", "A", "", {"osten": hin}, [], None)
+    >>> b = Room("b", "B", "", {"westen": zurueck}, [], None)
+    >>> GameWorld({"a": a, "b": b}, "fehlt")
+    Traceback (most recent call last):
+    ...
+    ValueError: Der Startraum 'fehlt' existiert nicht.
+    >>> hin.versteckt = False
+    >>> zurueck.versteckt
+    True
+    >>> GameWorld({"a": a, "b": b}, "a")
+    Traceback (most recent call last):
+    ...
+    ValueError: Die Türseiten 'tor' haben unterschiedliche Sichtbarkeit.
+    >>> hin.versteckt = True
+    >>> welt = GameWorld({"a": a, "b": b}, "a")
+    >>> hin.versteckt = False
+    >>> zurueck.versteckt
+    False
+    >>> zurueck.verschlossen = False
+    >>> hin.ist_passierbar()
+    True
+    >>> anderes_b = Room("b", "B", "", {"westen": Exit("tor", "a")}, [], None)
+    >>> GameWorld({"a": a, "b": anderes_b}, "a")
+    Traceback (most recent call last):
+    ...
+    ValueError: Eine Türseite 'tor' ist bereits mit einem anderen Ausgang verbunden.
+    >>> hin.verschlossen = True
+    >>> zurueck.verschlossen
+    True
+    >>> kopie = GameWorld.from_dict(welt.to_dict())
+    >>> kopie.get_room("a").get_ausgang("osten").verschlossen = False
+    >>> kopie.get_room("b").get_ausgang("westen").ist_passierbar()
+    True
+    >>> hin.verschlossen
+    True
     """
 
     def __init__(
         self, raeume: dict[str, Room], start_raum_id: str,
         spielziel_raum_id: str | None = None,
     ):
-        self.raeume = raeume
-        self.start_raum_id = start_raum_id
-        self.spielziel_raum_id = spielziel_raum_id
-
-    @property
-    def raeume(self):
-        return dict(self._raeume)
-
-    @raeume.setter
-    def raeume(self, value):
-        if not isinstance(value, dict):
+        if not isinstance(raeume, dict):
             raise ValueError("raeume muss ein Dictionary mit Raum-IDs sein.")
 
         item_ids = set()
         gegner_ids = set()
         verbindungen = {}
-        for raum_id, raum in value.items():
+        for raum_id, raum in raeume.items():
             if not isinstance(raum, Room) or raum_id != raum.raum_id:
                 raise ValueError(f"Ungültiger Raum für die Raum-ID {raum_id!r}.")
             for ausgang in raum.ausgaenge.values():
-                if ausgang.ziel_raum_id not in value:
+                if ausgang.ziel_raum_id not in raeume:
                     raise ValueError(f"Zielraum {ausgang.ziel_raum_id!r} existiert nicht.")
                 verbindungen.setdefault(ausgang.exit_id, []).append((raum_id, ausgang))
             for item in raum.items:
@@ -76,12 +112,28 @@ class GameWorld:
                 raise ValueError(f"Die Türseiten {exit_id!r} haben unterschiedliche Schlosszustände.")
             if ausgang_a.versteckt != ausgang_b.versteckt:
                 raise ValueError(f"Die Türseiten {exit_id!r} haben unterschiedliche Sichtbarkeit.")
+            if (
+                ausgang_a._gegenausgang not in (None, ausgang_b)
+                or ausgang_b._gegenausgang not in (None, ausgang_a)
+            ):
+                raise ValueError(f"Eine Türseite {exit_id!r} ist bereits mit einem anderen Ausgang verbunden.")
 
-        start = getattr(self, "_start_raum_id", None)
-        if start is not None and start not in value:
-            raise ValueError(f"Der Startraum {start!r} existiert nicht.")
-        self._pruefe_zielraum(value, getattr(self, "_spielziel_raum_id", None))
-        self._raeume = dict(value)
+        self._raeume = dict(raeume)
+        self.start_raum_id = start_raum_id
+        self.spielziel_raum_id = spielziel_raum_id
+
+        # Erst nach erfolgreicher Validierung teilen beide Seiten denselben Türzustand.
+        for ausgaenge in verbindungen.values():
+            if len(ausgaenge) == 2:
+                (_, ausgang_a), (_, ausgang_b) = ausgaenge
+                ausgang_b._tuerzustand = ausgang_a._tuerzustand
+                ausgang_a._gegenausgang = ausgang_b
+                ausgang_b._gegenausgang = ausgang_a
+
+    @property
+    def raeume(self):
+        """Die Raumstruktur steht nach der Erstellung der Welt fest."""
+        return dict(self._raeume)
 
     @property
     def start_raum_id(self):
@@ -175,6 +227,16 @@ class Room:
     True
     >>> raum.items
     []
+    >>> raum.raum_id = "unbekannt"  # doctest: +IGNORE_EXCEPTION_DETAIL
+    Traceback (most recent call last):
+    ...
+    AttributeError:
+    >>> raum.ausgaenge = {"norden": Exit("tor", "unbekannt")}  # doctest: +IGNORE_EXCEPTION_DETAIL
+    Traceback (most recent call last):
+    ...
+    AttributeError:
+    >>> (raum.raum_id, raum.ausgaenge)
+    ('zelle', {})
     >>> Room("", "Zelle", "", {}, [], None)
     Traceback (most recent call last):
     ...
@@ -182,20 +244,21 @@ class Room:
     """
 
     def __init__(self,raum_id: str,name: str,beschreibung: str,ausgaenge: dict[str, Exit],items: list[Item],enemy: Enemy | None):
-        self.raum_id = raum_id
+        self._raum_id = pruefe_text(raum_id, "raum_id")
         self.name = name
         self.beschreibung = beschreibung
-        self.ausgaenge = ausgaenge
+        if not isinstance(ausgaenge, dict):
+            raise ValueError("ausgaenge muss ein Dictionary sein.")
+        for richtung, ausgang in ausgaenge.items():
+            if richtung not in RICHTUNGEN or not isinstance(ausgang, Exit):
+                raise ValueError(f"Ungültiger Ausgang in Richtung {richtung!r}.")
+        self._ausgaenge = dict(ausgaenge)
         self.items = items
         self.enemy = enemy
 
     @property
     def raum_id(self):
         return self._raum_id
-
-    @raum_id.setter
-    def raum_id(self, value):
-        self._raum_id = pruefe_text(value, "raum_id")
 
     @property
     def name(self):
@@ -218,15 +281,6 @@ class Room:
     @property
     def ausgaenge(self):
         return dict(self._ausgaenge)
-
-    @ausgaenge.setter
-    def ausgaenge(self, value):
-        if not isinstance(value, dict):
-            raise ValueError("ausgaenge muss ein Dictionary sein.")
-        for richtung, ausgang in value.items():
-            if richtung not in RICHTUNGEN or not isinstance(ausgang, Exit):
-                raise ValueError(f"Ungültiger Ausgang in Richtung {richtung!r}.")
-        self._ausgaenge = dict(value)
 
     @property
     def items(self):
@@ -338,6 +392,16 @@ class Exit:
     True
     >>> tor.ist_passierbar()
     True
+    >>> tor.ziel_raum_id = "unbekannt"  # doctest: +IGNORE_EXCEPTION_DETAIL
+    Traceback (most recent call last):
+    ...
+    AttributeError:
+    >>> tor.exit_id = "anderes_tor"  # doctest: +IGNORE_EXCEPTION_DETAIL
+    Traceback (most recent call last):
+    ...
+    AttributeError:
+    >>> (tor.exit_id, tor.ziel_raum_id)
+    ('tor', 'hof')
     >>> tor.verschlossen = "nein"
     Traceback (most recent call last):
     ...
@@ -349,8 +413,10 @@ class Exit:
     """
 
     def __init__(self, exit_id: str, ziel_raum_id: str, verschlossen: bool = False, *, versteckt: bool = False):
-        self.exit_id = exit_id
-        self.ziel_raum_id = ziel_raum_id
+        self._exit_id = pruefe_text(exit_id, "exit_id")
+        self._ziel_raum_id = pruefe_text(ziel_raum_id, "ziel_raum_id")
+        self._gegenausgang: Exit | None = None
+        self._tuerzustand: dict[str, bool] = {}
         self.verschlossen = verschlossen
         self.versteckt = versteckt
 
@@ -361,37 +427,29 @@ class Exit:
     def exit_id(self):
         return self._exit_id
 
-    @exit_id.setter
-    def exit_id(self, value):
-        self._exit_id = pruefe_text(value, "exit_id")
-
     @property
     def ziel_raum_id(self):
         return self._ziel_raum_id
 
-    @ziel_raum_id.setter
-    def ziel_raum_id(self, value):
-        self._ziel_raum_id = pruefe_text(value, "ziel_raum_id")
-
     @property
     def verschlossen(self):
-        return self._verschlossen
+        return self._tuerzustand["verschlossen"]
 
     @verschlossen.setter
     def verschlossen(self, value):
         if value is not True and value is not False:
             raise ValueError("verschlossen muss True oder False sein.")
-        self._verschlossen = value
+        self._tuerzustand["verschlossen"] = value
 
     @property
     def versteckt(self) -> bool:
-        return self._versteckt
+        return self._tuerzustand["versteckt"]
 
     @versteckt.setter
     def versteckt(self, value: bool) -> None:
         if type(value) is not bool:
             raise ValueError("versteckt muss True oder False sein.")
-        self._versteckt = value
+        self._tuerzustand["versteckt"] = value
 
     def oeffnen(self,key: Key) -> bool:
         # Die im Schlüssel gespeicherte ID bestimmt, welchen Ausgang er öffnet.
